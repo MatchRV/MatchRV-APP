@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/format';
 import { alertToSearchFilter, priceDropAmountUsd } from '@/lib/models/firestore';
 import { openRv } from '@/lib/nav';
 import { areAlertNotificationsEnabled, disableAlertNotifications, enableAlertNotifications } from '@/lib/notifications';
+import { usePageWidth } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { useDiscover } from '@/state/discover';
 import { useToast } from '@/state/toast';
@@ -49,6 +50,7 @@ function NotificationToggle() {
 }
 
 export default function SavedScreen() {
+  const page = usePageWidth(960);
   const { user, initializing } = useAuth();
   const ud = useUserData();
   const discover = useDiscover();
@@ -69,7 +71,7 @@ export default function SavedScreen() {
         <Chip label={`Saved RVs (${ud.savedRvs.data.length})`} selected={tab === 'rvs'} onPress={() => setTab('rvs')} />
         <Chip label={`Search Alerts (${ud.alerts.data.length})`} selected={tab === 'alerts'} onPress={() => setTab('alerts')} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         {tab === 'rvs' ? (
           <>
             <View style={styles.row}>

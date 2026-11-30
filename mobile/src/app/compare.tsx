@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Loading, Notice } from '@/components/ui';
+import { WidePageHeader } from '@/components/page-header';
 import { errorMessage, formatLength, formatPrice, formatWeight } from '@/lib/format';
 import type { RvComparisonResult } from '@/lib/models/rv';
 import { openRv } from '@/lib/nav';
+import { usePageWidth } from '@/lib/layout';
 import { mcp } from '@/state/services';
 import { useUserData } from '@/state/user-data';
 import { Colors, Spacing, Type } from '@/theme';
@@ -22,6 +24,7 @@ function cell(v: string | number | boolean | null, unit: string): string {
 }
 
 export default function CompareScreen() {
+  const page = usePageWidth(1240);
   const { compareIds, savedRvs } = useUserData();
   const enough = compareIds.length >= 2;
   const [result, setResult] = useState<RvComparisonResult | null>(null);
@@ -61,7 +64,8 @@ export default function CompareScreen() {
   const titles = result?.rows.map((r) => r.title) ?? compareIds.map((id) => savedRvs.data.find((s) => s.unitId === id)?.title ?? id);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+    <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
+      <WidePageHeader title="Compare RVs" />
       {error ? (
         <>
           <Notice tone="error">{error}</Notice>

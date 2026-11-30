@@ -6,11 +6,13 @@ import { SignInGate } from '@/components/sign-in-gate';
 import { Button, Card, Loading, Notice } from '@/components/ui';
 import { formatPrice, inquiryStatusColor, inquiryStatusLabel } from '@/lib/format';
 import { openRv } from '@/lib/nav';
+import { usePageWidth } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { useUserData } from '@/state/user-data';
 import { Colors, Radius, Spacing, Type } from '@/theme';
 
 export default function InquiriesScreen() {
+  const page = usePageWidth(880);
   const { user, initializing } = useAuth();
   const { inquiries, refreshInquiryStatus, refreshingInquiryId } = useUserData();
 
@@ -28,7 +30,7 @@ export default function InquiriesScreen() {
       <FlatList
         data={inquiries.data}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ padding: Spacing.lg }}
+        contentContainerStyle={[{ padding: Spacing.lg }, page]}
         ListHeaderComponent={
           <View style={{ marginBottom: Spacing.md }}>
             <Text style={[Type.headlineLarge, { color: Colors.text }]}>Dealer Inquiries</Text>

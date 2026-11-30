@@ -9,6 +9,7 @@ import { runAgentSearch } from '@/lib/ai/ask-ai';
 import type { AiCuratedDeckResult } from '@/lib/ai/types';
 import { errorMessage, formatCount } from '@/lib/format';
 import { openRv } from '@/lib/nav';
+import { usePageWidth } from '@/lib/layout';
 import { applyDetailToSummary, hydrateUnits, useDiscover } from '@/state/discover';
 import { askAiFallback, askAiPrimary, mcp } from '@/state/services';
 import { useUserData } from '@/state/user-data';
@@ -27,6 +28,7 @@ type State =
   | { kind: 'success'; result: AiCuratedDeckResult };
 
 export default function AskAiScreen() {
+  const page = usePageWidth(880);
   const [prompt, setPrompt] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const discover = useDiscover();
@@ -60,7 +62,7 @@ export default function AskAiScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: Spacing.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]} keyboardShouldPersistTaps="handled">
           <Text style={[Type.headlineLarge, { color: Colors.text }]}>Ask MatchRV AI</Text>
           <Text style={[Type.bodyMedium, { color: Colors.textMuted, marginBottom: Spacing.md }]}>
             Describe the RV you want in plain words. We turn it into filters and search live dealer inventory.

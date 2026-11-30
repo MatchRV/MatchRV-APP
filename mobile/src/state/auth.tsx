@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Platform } from 'react-native';
 
+import { showAlert } from '@/lib/dialog';
 import { firebaseStatus, getFirebaseAuth } from '@/lib/firebase/app';
 
 interface AuthState {
@@ -43,13 +44,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (reason: string) => {
       if (user) return user.uid;
       if (!status.configured) {
-        Alert.alert(
-          'Browse-only mode',
-          `${reason} needs a MatchRV account, but sign-in isn't configured in this build. You can keep browsing, asking AI, and checking tow fit.`,
-        );
+        if (Platform.OS === 'web') {
+          showAlert(
+            'Accounts are coming soon',
+            `${reason} needs a MatchRV account, and accounts aren't open on the website yet. You can keep swiping, asking AI, and checking tow fit.`,
+          );
+        } else {
+          showAlert(
+            'Browse-only mode',
+            `${reason} needs a MatchRV account, but sign-in isn't configured in this build. You can keep browsing, asking AI, and checking tow fit.`,
+          );
+        }
         return null;
       }
-      Alert.alert('Sign in to continue', `${reason} requires signing in with Google. Browsing stays open without an account.`, [
+      showAlert('Sign in to continue', `${reason} requires signing in with Google. Browsing stays open without an account.`, [
         { text: 'Not now', style: 'cancel' },
         { text: 'Sign in', onPress: () => router.push('/account') },
       ]);

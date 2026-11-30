@@ -11,6 +11,7 @@ import {
   RV_TYPE_OPTIONS,
   type RvSearchFilter,
 } from '@/lib/models/rv';
+import { useIsWide } from '@/lib/layout';
 import { Colors, Radius, Spacing, Type } from '@/theme';
 
 import { EMPTY_FORM, buildFilterFromForm, formFromFilter, type FilterForm } from '@/lib/logic/filter-form';
@@ -39,6 +40,8 @@ export function FilterSheet({
   onSaveAlert: (f: RvSearchFilter) => void;
 }) {
   const insets = useSafeAreaInsets();
+  // Wide website: a filter panel on the right side of the page instead of a bottom sheet.
+  const wide = useIsWide();
   const [form, setForm] = useState<FilterForm>(() => formFromFilter(filter));
   const [lastFilter, setLastFilter] = useState(filter);
   if (filter !== lastFilter) {
@@ -50,9 +53,9 @@ export function FilterSheet({
   const built = () => buildFilterFromForm(filter, form);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onDismiss}>
+    <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent onRequestClose={onDismiss}>
       <Pressable style={styles.backdrop} onPress={onDismiss} accessibilityLabel="Close filters" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.sheet, wide && styles.sidePanel, { paddingBottom: insets.bottom + Spacing.md }]}>
         <View style={styles.header}>
           <Text style={[Type.headlineMedium, { color: Colors.text }]}>Filter RVs</Text>
           <Pressable onPress={() => setForm(EMPTY_FORM)} accessibilityRole="button">
@@ -160,6 +163,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xl,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
+  },
+  sidePanel: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 460,
+    maxHeight: '100%',
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: Radius.xl,
+    borderLeftWidth: 1,
+    borderLeftColor: Colors.border,
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   footer: { flexDirection: 'row', gap: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.divider },
