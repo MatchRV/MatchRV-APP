@@ -6,18 +6,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GoogleSignInButton, googleClientIdForPlatform } from '@/components/google-sign-in';
 import { Button, Card, Notice, SpecRow } from '@/components/ui';
 import { config } from '@/lib/config';
+import { usePageWidth } from '@/lib/layout';
 import { askAiPrimary } from '@/state/services';
 import { useAuth } from '@/state/auth';
 import { Colors, Spacing, Type } from '@/theme';
 
 export default function AccountScreen() {
+  const page = usePageWidth(720);
   const { user, firebaseReady, firebaseError, signOut, initializing } = useAuth();
   const hasGoogleClient = !!googleClientIdForPlatform();
   const isExpoGo = Constants.executionEnvironment === 'storeClient';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         <View style={{ alignItems: 'center', marginVertical: Spacing.xl }}>
           <Image source={require('../../../assets/images/icon.png')} style={{ width: 96, height: 96, borderRadius: 22 }} accessibilityLabel="MatchRV logo" />
           <Text style={[Type.headlineLarge, { color: Colors.text, marginTop: Spacing.md }]}>MatchRV</Text>

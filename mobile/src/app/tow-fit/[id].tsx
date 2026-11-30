@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 
 import { Button, Card, Field, Notice } from '@/components/ui';
+import { WidePageHeader } from '@/components/page-header';
 import { errorMessage } from '@/lib/format';
 import type { TowFitEvaluation } from '@/lib/models/rv';
+import { usePageWidth } from '@/lib/layout';
 import { mcp } from '@/state/services';
 import { Brand, Colors, Spacing, Type } from '@/theme';
 
@@ -17,6 +19,7 @@ function verdictColor(v: string) {
 }
 
 export default function TowFitScreen() {
+  const page = usePageWidth(720);
   const { id } = useLocalSearchParams<{ id: string }>();
   const unitId = String(id ?? '');
   const cached = mcp.getCachedDetail(unitId);
@@ -41,7 +44,8 @@ export default function TowFitScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]} keyboardShouldPersistTaps="handled">
+        <WidePageHeader title="Tow-Fit Check" />
         {cached ? <Text style={[Type.titleLarge, { color: Colors.text, marginBottom: Spacing.md }]}>{cached.title}</Text> : null}
         <Field label="Your tow vehicle (e.g. 2022 Ford F-150 3.5L)" value={vehicle} onChangeText={(t) => setVehicle(t.slice(0, 120))} testID="tow-vehicle" />
         <Field label="Door-sticker payload lbs (optional)" value={payload} onChangeText={(t) => setPayload(t.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" />

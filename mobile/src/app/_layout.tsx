@@ -2,11 +2,13 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SiteNav } from '@/components/site-nav';
+import { useIsWide } from '@/lib/layout';
 import { configureNotificationHandler } from '@/lib/notifications';
 import { AuthProvider } from '@/state/auth';
 import { DiscoverProvider } from '@/state/discover';
@@ -29,35 +31,9 @@ const navTheme = {
   },
 };
 
-/**
- * Website only: keep the app at phone width, centered, so desktop visitors see the
- * same layout as the phone app instead of a stretched one. Native builds render children as-is.
- */
-function WebPhoneFrame({ children }: { children: ReactNode }) {
-  if (Platform.OS !== 'web') return <>{children}</>;
-  return (
-    <View style={webStyles.backdrop}>
-      <View style={webStyles.frame}>{children}</View>
-    </View>
-  );
-}
-
-const webStyles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: Colors.background, alignItems: 'center' },
-  frame: {
-    flex: 1,
-    width: '100%',
-    maxWidth: 480,
-    backgroundColor: Colors.background,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.divider,
-    overflow: 'hidden',
-  },
-});
-
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FontAssets);
+  const wide = useIsWide();
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
@@ -67,7 +43,6 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
-      <WebPhoneFrame>
       <SafeAreaProvider>
         <ThemeProvider value={navTheme}>
           <ToastProvider>
@@ -75,26 +50,31 @@ export default function RootLayout() {
               <UserDataProvider>
                 <DiscoverProvider>
                   <StatusBar style="light" />
-                  <Stack
-                    screenOptions={{
-                      headerStyle: { backgroundColor: Colors.surface },
-                      headerTintColor: Colors.text,
-                      headerTitleStyle: { fontFamily: Fonts.display },
-                      contentStyle: { backgroundColor: Colors.background },
-                    }}>
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="rv/[id]" options={{ title: 'RV Details' }} />
-                    <Stack.Screen name="tow-fit/[id]" options={{ title: 'Tow-Fit Check' }} />
-                    <Stack.Screen name="inquiry/[id]" options={{ title: 'Contact Dealer' }} />
-                    <Stack.Screen name="compare" options={{ title: 'Compare RVs' }} />
-                  </Stack>
+                  {/* Website on a wide screen: a site header on every page, instead of the phone tab bar. */}
+                  {wide ? <SiteNav /> : null}
+                  <View style={{ flex: 1 }}>
+                    <Stack
+                      screenOptions={{
+                        headerStyle: { backgroundColor: Colors.surface },
+                        headerTintColor: Colors.text,
+                        headerTitleStyle: { fontFamily: Fonts.display },
+                        contentStyle: { backgroundColor: Colors.background },
+                        // Wide website: the site header replaces the screen header; pages show their own back link.
+                        headerShown: !wide,
+                      }}>
+                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                      <Stack.Screen name="rv/[id]" options={{ title: 'RV Details' }} />
+                      <Stack.Screen name="tow-fit/[id]" options={{ title: 'Tow-Fit Check' }} />
+                      <Stack.Screen name="inquiry/[id]" options={{ title: 'Contact Dealer' }} />
+                      <Stack.Screen name="compare" options={{ title: 'Compare RVs' }} />
+                    </Stack>
+                  </View>
                 </DiscoverProvider>
               </UserDataProvider>
             </AuthProvider>
           </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>
-      </WebPhoneFrame>
     </GestureHandlerRootView>
   );
 }

@@ -6,9 +6,11 @@ import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from '
 
 import { SignInGate } from '@/components/sign-in-gate';
 import { Button, Card, Field, Loading, Notice } from '@/components/ui';
+import { WidePageHeader } from '@/components/page-header';
 import { showAlert } from '@/lib/dialog';
 import { errorMessage, formatPrice } from '@/lib/format';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail } from '@/lib/models/rv';
+import { usePageWidth } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { mcp } from '@/state/services';
 import { useToast } from '@/state/toast';
@@ -24,6 +26,7 @@ type Flow =
   | { kind: 'error'; message: string };
 
 export default function InquiryScreen() {
+  const page = usePageWidth(720);
   const { id } = useLocalSearchParams<{ id: string }>();
   const unitId = String(id ?? '');
   const { user, initializing } = useAuth();
@@ -78,7 +81,7 @@ export default function InquiryScreen() {
 
   if (flow.kind === 'sent') {
     return (
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         <Notice title={flow.receipt.dryRun ? 'Test inquiry validated' : 'Inquiry sent'}>{flow.receipt.statusMessage}</Notice>
         <Text style={[Type.bodySmall, { color: Colors.textMuted, marginBottom: Spacing.lg }]}>
           Inquiry ID {flow.receipt.inquiryId} · status {flow.receipt.status.replace(/_/g, ' ')}. Track replies on the Inquiries tab.
@@ -93,7 +96,8 @@ export default function InquiryScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]} keyboardShouldPersistTaps="handled">
+        <WidePageHeader title="Contact Dealer" />
         {detail ? <Text style={[Type.titleLarge, { color: Colors.text, marginBottom: Spacing.md }]}>{detail.title}</Text> : null}
         {flow.kind === 'error' ? <Notice tone="error">{flow.message}</Notice> : null}
 

@@ -1,6 +1,6 @@
 // Swipe deck: pan right = save/like, pan left = pass. gesture-handler v3 hooks + Reanimated 4.
 import { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -13,7 +13,9 @@ import { SwipeCardContent } from './rv-card';
 export type SwipeDirection = 'left' | 'right';
 
 function TopCard({ rv, onSwiped, onOpen }: { rv: RvSummary; onSwiped: (dir: SwipeDirection) => void; onOpen: () => void }) {
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  // On a wide website the card is at most 520px wide, so swipe distances follow the card, not the window.
+  const width = Platform.OS === 'web' ? Math.min(windowWidth, 520) : windowWidth;
   const threshold = width * 0.28;
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);

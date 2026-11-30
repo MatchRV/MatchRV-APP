@@ -48,18 +48,36 @@ export function SwipeCardContent({ rv }: { rv: RvSummary }) {
   );
 }
 
-export function RvGridItem({ rv, onPress, width }: { rv: RvSummary; onPress: () => void; width: number }) {
+export function RvGridItem({ rv, onPress, width, detailed }: { rv: RvSummary; onPress: () => void; width: number; detailed?: boolean }) {
   return (
     <Pressable onPress={onPress} style={[styles.gridItem, { width }]} accessibilityRole="button" accessibilityLabel={rv.title}>
       <RvPhoto uri={rv.thumbnailUrl} style={{ height: width * 0.7 }} />
-      <View style={{ padding: Spacing.sm, gap: 2 }}>
-        <Text style={[Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
+      <View style={{ padding: detailed ? Spacing.md : Spacing.sm, gap: detailed ? 4 : 2 }}>
+        {detailed ? (
+          <View style={styles.badgeRow}>
+            {rv.rvType ? <Badge text={rvTypeLabel(rv.rvType)} /> : null}
+            {rv.condition ? <Badge text={rv.condition} /> : null}
+            {rv.verified ? <Badge text="Verified" accent /> : null}
+          </View>
+        ) : null}
+        <Text style={[detailed ? Type.titleMedium : Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}
         </Text>
-        <Text style={[Type.labelLarge, { color: Colors.accent }]}>{formatPrice(rv.priceUsd)}</Text>
-        <Text style={[Type.labelSmall, { color: Colors.textMuted }]} numberOfLines={1}>
-          {rv.dealerState || rv.dealer}
-        </Text>
+        <Text style={[detailed ? Type.titleLarge : Type.labelLarge, { color: Colors.accent }]}>{formatPrice(rv.priceUsd)}</Text>
+        {detailed ? (
+          <>
+            <Text style={[Type.bodySmall, { color: Colors.textMuted }]} numberOfLines={1}>
+              {metaLine(rv)}
+            </Text>
+            <Text style={[Type.bodySmall, { color: Colors.textMuted }]} numberOfLines={1}>
+              {[rv.dealer, formatDistance(rv.distanceMi)].filter(Boolean).join(' · ')}
+            </Text>
+          </>
+        ) : (
+          <Text style={[Type.labelSmall, { color: Colors.textMuted }]} numberOfLines={1}>
+            {rv.dealerState || rv.dealer}
+          </Text>
+        )}
       </View>
     </Pressable>
   );
