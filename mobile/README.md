@@ -19,6 +19,22 @@ It uses Expo SDK 58, Expo Router and TypeScript. It talks to the same MatchRV MC
 **Browse without an account.** Discover, RV detail, Ask AI and tow-fit work while signed out. When you save a favorite, create an alert, or contact a dealer, the app asks you to sign in.
 If Firebase isn't configured at all, the app runs in **browse-only mode** and shows a notice instead of crashing.
 
+## Website (matchrv.com/app)
+
+The same app also runs as a website, so buyers can learn it in a browser before the store launch. Nothing is forked: the web build is this code exported with Expo.
+
+```bash
+EXPO_WEB_BASE_URL=/app npx expo export --platform web --output-dir dist-web
+```
+
+`EXPO_WEB_BASE_URL` sets the sub-path (`/app`); native builds ignore it. The infrastructure repo copies the export into `artifacts/api-server/buyer-app` with `scripts/sync-buyer-app.sh` and serves it at `matchrv.com/app`, where the app's calls to `https://matchrv.com/mcp` are allowed by CORS.
+
+Web-only differences (everything else is identical):
+- On a wide screen the app stays phone-width and centered.
+- Alerts and confirms (sign-in prompt, "Send to dealer?") use the browser's dialogs, because React Native's `Alert` does nothing on the web.
+- Without Firebase web config, the website says accounts are coming soon instead of the developer "browse-only" notice. Add the `EXPO_PUBLIC_FIREBASE_*` and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` values (and `matchrv.com` as an authorized domain in Firebase Auth) to turn on saving and dealer inquiries.
+- Local notifications for alerts don't exist on the web.
+
 ## Project layout
 
 ```

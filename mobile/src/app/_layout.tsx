@@ -2,7 +2,8 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -28,6 +29,33 @@ const navTheme = {
   },
 };
 
+/**
+ * Website only: keep the app at phone width, centered, so desktop visitors see the
+ * same layout as the phone app instead of a stretched one. Native builds render children as-is.
+ */
+function WebPhoneFrame({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return (
+    <View style={webStyles.backdrop}>
+      <View style={webStyles.frame}>{children}</View>
+    </View>
+  );
+}
+
+const webStyles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: Colors.background, alignItems: 'center' },
+  frame: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: Colors.background,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.divider,
+    overflow: 'hidden',
+  },
+});
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FontAssets);
 
@@ -39,6 +67,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
+      <WebPhoneFrame>
       <SafeAreaProvider>
         <ThemeProvider value={navTheme}>
           <ToastProvider>
@@ -65,6 +94,7 @@ export default function RootLayout() {
           </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>
+      </WebPhoneFrame>
     </GestureHandlerRootView>
   );
 }

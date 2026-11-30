@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignInButton, googleClientIdForPlatform } from '@/components/google-sign-in';
@@ -24,7 +24,11 @@ export default function AccountScreen() {
           <Text style={[Type.bodyMedium, { color: Colors.textMuted, textAlign: 'center' }]}>Swipe, compare, and contact dealers about real RVs on the lot.</Text>
         </View>
 
-        {!firebaseReady ? (
+        {!firebaseReady && Platform.OS === 'web' ? (
+          <Notice tone="info" title="Accounts are coming soon">
+            You can swipe, search, ask AI and check tow fit right now. Saving RVs and messaging dealers open up when MatchRV accounts launch.
+          </Notice>
+        ) : !firebaseReady ? (
           <Notice tone="warn" title="Browse-only mode">
             {firebaseError
               ? `Firebase failed to start: ${firebaseError}`

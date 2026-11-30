@@ -1,4 +1,5 @@
 // Swipe deck: pan right = save/like, pan left = pass. gesture-handler v3 hooks + Reanimated 4.
+import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -16,16 +17,29 @@ function TopCard({ rv, onSwiped, onOpen }: { rv: RvSummary; onSwiped: (dir: Swip
   const threshold = width * 0.28;
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
+  // On the web a mouse/pointer release after a drag also fires the card's press
+  // (press-in included), which opened the detail page after every swipe.
+  // Remember that this press was a drag and swallow that one press.
+  const dragging = useSharedValue(false);
+  const didDrag = useRef(false);
+  const markDragged = () => {
+    didDrag.current = true;
+  };
 
   const pan = usePanGesture({
     activeOffsetX: [-12, 12],
     onUpdate: (e) => {
       'worklet';
+      if (!dragging.value) {
+        dragging.value = true;
+        scheduleOnRN(markDragged);
+      }
       tx.value = e.translationX;
       ty.value = e.translationY * 0.25;
     },
     onDeactivate: (e) => {
       'worklet';
+      dragging.value = false;
       const fling = Math.abs(e.velocityX) > 900;
       if (Math.abs(e.translationX) > threshold || fling) {
         const dir: SwipeDirection = (fling ? e.velocityX : e.translationX) > 0 ? 'right' : 'left';
@@ -52,7 +66,16 @@ function TopCard({ rv, onSwiped, onOpen }: { rv: RvSummary; onSwiped: (dir: Swip
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[StyleSheet.absoluteFill, cardStyle]} testID="swipe-top-card">
-        <Pressable style={{ flex: 1 }} onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${rv.title}. Swipe right to save, left to pass. Tap for details.`}>
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={() => {
+            if (didDrag.current) {
+              didDrag.current = false;
+              return;
+            }
+            onOpen();
+          }}
+          accessibilityRole="button" accessibilityLabel={`${rv.title}. Swipe right to save, left to pass. Tap for details.`}>
           <SwipeCardContent rv={rv} />
         </Pressable>
         <Animated.View style={[styles.stamp, styles.likeStamp, likeStyle]} pointerEvents="none">

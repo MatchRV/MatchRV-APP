@@ -2,10 +2,11 @@
 // confirm → send_dealer_inquiry → record in Firestore; status via get_dealer_inquiry_status (Inquiries tab).
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 
 import { SignInGate } from '@/components/sign-in-gate';
 import { Button, Card, Field, Loading, Notice } from '@/components/ui';
+import { showAlert } from '@/lib/dialog';
 import { errorMessage, formatPrice } from '@/lib/format';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail } from '@/lib/models/rv';
 import { useAuth } from '@/state/auth';
@@ -69,7 +70,7 @@ export default function InquiryScreen() {
 
   const confirmSend = (preview: DealerInquiryPreview) => {
     if (dryRun) return void send(preview);
-    Alert.alert('Send to dealer?', `MatchRV will deliver this message to ${preview.dealerName}.`, [
+    showAlert('Send to dealer?', `MatchRV will deliver this message to ${preview.dealerName}.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Send', onPress: () => void send(preview) },
     ]);
