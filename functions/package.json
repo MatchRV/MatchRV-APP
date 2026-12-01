@@ -1,0 +1,14 @@
+{
+  "name": "matchrv-web-functions",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-functions": "^6.4.0"
+  }
+}

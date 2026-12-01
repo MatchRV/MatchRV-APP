@@ -31,6 +31,16 @@ In Google Cloud Console → APIs & Services → Credentials → the Web OAuth cl
 
 as an Authorized redirect URI.
 
-## Vercel website
+## Website (Firebase Hosting + Cloud Functions)
 
-Root directory `mobile`. `vercel.json` already sets `export:web` and `dist`. Production deploy and OAuth console edits stay with the owner.
+The Expo web export is served by Firebase Hosting. `/api/mcp` is a Cloud Function (2nd gen, Cloud Run) in `functions/` so browsers do not hit CORS on `https://matchrv.com/mcp`.
+
+```powershell
+cd mobile
+npm run export:web
+cd ..
+copy .firebaserc.example .firebaserc   # set YOUR_FIREBASE_PROJECT_ID
+firebase deploy --only hosting,functions
+```
+
+Do not run `firebase deploy` without the owner's go. Add the Hosting domain under Firebase Authentication → Settings → Authorized domains.
