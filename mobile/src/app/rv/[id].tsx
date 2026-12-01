@@ -42,7 +42,8 @@ export default function RvDetailScreen() {
   const [loading, setLoading] = useState(!detail);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [photoIdx, setPhotoIdx] = useState(0);
+  const [photoState, setPhotoState] = useState<{ unitId: string; index: number }>({ unitId, index: 0 });
+  const photoIdx = photoState.unitId === unitId ? photoState.index : 0;
 
   const fetchDetail = useCallback(() => mcp.getRv(unitId, mcp.getCachedDetail(unitId) == null), [unitId]);
   const onLoaded = useCallback(
@@ -59,7 +60,6 @@ export default function RvDetailScreen() {
   }, []);
 
   useEffect(() => {
-    setPhotoIdx(0);
     let active = true;
     fetchDetail().then(
       (d) => active && onLoaded(d),
@@ -111,13 +111,13 @@ export default function RvDetailScreen() {
                 {detail.images.length > 1 ? (
                   <>
                     <Pressable
-                      onPress={() => setPhotoIdx((i) => (i - 1 + detail.images.length) % detail.images.length)}
+                      onPress={() => setPhotoState((prev) => ({ unitId, index: ((prev.unitId === unitId ? prev.index : 0) - 1 + detail.images.length) % detail.images.length }))}
                       style={[styles.galleryBtn, { left: Spacing.md }]}
                       accessibilityLabel="Previous photo">
                       <Text style={styles.galleryBtnText}>‹</Text>
                     </Pressable>
                     <Pressable
-                      onPress={() => setPhotoIdx((i) => (i + 1) % detail.images.length)}
+                      onPress={() => setPhotoState((prev) => ({ unitId, index: ((prev.unitId === unitId ? prev.index : 0) + 1) % detail.images.length }))}
                       style={[styles.galleryBtn, { right: Spacing.md }]}
                       accessibilityLabel="Next photo">
                       <Text style={styles.galleryBtnText}>›</Text>
