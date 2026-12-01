@@ -3,25 +3,32 @@ import { Image } from 'expo-image';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GoogleSignInButton, googleClientIdForPlatform } from '@/components/google-sign-in';
+import { GoogleSignInButton, canSignInWithGoogle } from '@/components/google-sign-in';
 import { Button, Card, Notice, SpecRow } from '@/components/ui';
 import { config } from '@/lib/config';
-import { askAiPrimary } from '@/state/services';
+import { isDesktopApp } from '@/lib/desktop';
 import { useAuth } from '@/state/auth';
+import { askAiPrimary } from '@/state/services';
 import { Colors, Spacing, Type } from '@/theme';
 
 export default function AccountScreen() {
   const { user, firebaseReady, firebaseError, signOut, initializing } = useAuth();
-  const hasGoogleClient = !!googleClientIdForPlatform();
+  const hasGoogleSignIn = canSignInWithGoogle();
   const isExpoGo = Constants.executionEnvironment === 'storeClient';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+      <ScrollView contentContainerStyle={{ padding: Spacing.lg, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <View style={{ alignItems: 'center', marginVertical: Spacing.xl }}>
-          <Image source={require('../../../assets/images/icon.png')} style={{ width: 96, height: 96, borderRadius: 22 }} accessibilityLabel="MatchRV logo" />
+          <Image
+            source={require('../../../assets/images/icon.png')}
+            style={{ width: 96, height: 96, borderRadius: 22 }}
+            accessibilityLabel="MatchRV logo"
+          />
           <Text style={[Type.headlineLarge, { color: Colors.text, marginTop: Spacing.md }]}>MatchRV</Text>
-          <Text style={[Type.bodyMedium, { color: Colors.textMuted, textAlign: 'center' }]}>Swipe, compare, and contact dealers about real RVs on the lot.</Text>
+          <Text style={[Type.bodyMedium, { color: Colors.textMuted, textAlign: 'center' }]}>
+            Swipe, compare, and contact dealers about real RVs on the lot.
+          </Text>
         </View>
 
         {!firebaseReady ? (
@@ -39,11 +46,13 @@ export default function AccountScreen() {
           </Card>
         ) : (
           <Card>
-            <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>Sign in to save RVs, alerts and dealer inquiries</Text>
-            {initializing ? null : hasGoogleClient ? (
+            <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>
+              Sign in to save RVs, alerts and dealer inquiries
+            </Text>
+            {initializing ? null : hasGoogleSignIn ? (
               <GoogleSignInButton />
             ) : (
-              <Notice tone="warn">No Google OAuth client ID is configured for this platform (EXPO_PUBLIC_GOOGLE_*_CLIENT_ID).</Notice>
+              <Notice tone="warn">No Google OAuth client ID is configured for this platform (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID).</Notice>
             )}
             {isExpoGo ? (
               <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
@@ -55,6 +64,7 @@ export default function AccountScreen() {
 
         <Card>
           <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>About this build</Text>
+          <SpecRow label="Platform" value={isDesktopApp() ? 'MatchRV Desktop (Windows/macOS/Linux)' : 'MatchRV Web / Mobile'} />
           <SpecRow label="Version" value={Constants.expoConfig?.version ?? '1.0.0'} />
           <SpecRow label="Inventory source" value={config.mcpUrl} />
           <SpecRow label="Ask AI" value={askAiPrimary.isAvailable() ? `Gemini (${config.geminiModel}) + on-device fallback` : 'On-device parser'} />
