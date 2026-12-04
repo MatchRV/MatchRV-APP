@@ -1,9 +1,17 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DealRatingBadge, TrueDomBadge } from '@/components/market-pulse/deal-badges';
 import { formatDistance, formatLength, formatPrice, formatWeight } from '@/lib/format';
+import type { DealRating } from '@/lib/market-pulse/types';
 import { rvTypeLabel, type RvSummary } from '@/lib/models/rv';
 import { Brand, Colors, Radius, Spacing, Type } from '@/theme';
+
+export interface RvCardMarketIntel {
+  dealRating?: DealRating | null;
+  trueDom?: number | null;
+  relistCount?: number;
+}
 
 export function RvPhoto({ uri, style }: { uri: string | null | undefined; style?: object }) {
   return uri ? (
@@ -22,7 +30,7 @@ function metaLine(rv: RvSummary): string {
 }
 
 /** Full-height card for the swipe deck. */
-export function SwipeCardContent({ rv }: { rv: RvSummary }) {
+export function SwipeCardContent({ rv, marketIntel }: { rv: RvSummary; marketIntel?: RvCardMarketIntel | null }) {
   return (
     <View style={styles.swipeCard}>
       <RvPhoto uri={rv.thumbnailUrl} style={{ flex: 1 }} />
@@ -32,7 +40,9 @@ export function SwipeCardContent({ rv }: { rv: RvSummary }) {
           {rv.condition ? <Badge text={rv.condition} /> : null}
           {rv.verified ? <Badge text="Verified" accent /> : null}
           {rv.matchScore != null ? <Badge text={`${rv.matchScore}% match`} accent /> : null}
+          {marketIntel?.dealRating ? <DealRatingBadge rating={marketIntel.dealRating} /> : null}
         </View>
+        {marketIntel ? <TrueDomBadge trueDom={marketIntel.trueDom} relistCount={marketIntel.relistCount} /> : null}
         <Text style={[Type.titleLarge, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}
         </Text>
@@ -48,7 +58,19 @@ export function SwipeCardContent({ rv }: { rv: RvSummary }) {
   );
 }
 
-export function RvGridItem({ rv, onPress, width, detailed }: { rv: RvSummary; onPress: () => void; width: number; detailed?: boolean }) {
+export function RvGridItem({
+  rv,
+  onPress,
+  width,
+  detailed,
+  marketIntel,
+}: {
+  rv: RvSummary;
+  onPress: () => void;
+  width: number;
+  detailed?: boolean;
+  marketIntel?: RvCardMarketIntel | null;
+}) {
   return (
     <Pressable onPress={onPress} style={[styles.gridItem, { width }]} accessibilityRole="button" accessibilityLabel={rv.title}>
       <RvPhoto uri={rv.thumbnailUrl} style={{ height: width * 0.7 }} />
@@ -58,8 +80,10 @@ export function RvGridItem({ rv, onPress, width, detailed }: { rv: RvSummary; on
             {rv.rvType ? <Badge text={rvTypeLabel(rv.rvType)} /> : null}
             {rv.condition ? <Badge text={rv.condition} /> : null}
             {rv.verified ? <Badge text="Verified" accent /> : null}
+            {marketIntel?.dealRating ? <DealRatingBadge rating={marketIntel.dealRating} /> : null}
           </View>
         ) : null}
+        {detailed && marketIntel ? <TrueDomBadge trueDom={marketIntel.trueDom} relistCount={marketIntel.relistCount} /> : null}
         <Text style={[detailed ? Type.titleMedium : Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}
         </Text>

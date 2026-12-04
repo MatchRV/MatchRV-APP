@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { UnitMarketIntel } from '@/components/market-pulse/unit-market-intel';
 import { Badge, RvPhoto } from '@/components/rv-card';
 import { Button, Card, ChipRow, Loading, Notice, SpecRow } from '@/components/ui';
 import { errorMessage, formatLength, formatPrice, formatWeight } from '@/lib/format';
@@ -148,6 +149,8 @@ export default function RvDetailScreen() {
   );
   const specsBlock = (
     <>
+      <UnitMarketIntel detail={detail} />
+
       <Card style={{ marginTop: Spacing.lg }}>
         <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>Verified Specifications</Text>
         <SpecRow label="Year / Make / Model" value={[detail.year, detail.make, detail.model, detail.trim].filter(Boolean).join(' ')} />

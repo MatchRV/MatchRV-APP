@@ -1,21 +1,15 @@
 // Website header (wide browser windows only). Replaces the phone tab bar with a
 // top navigation bar, using the app's own logo, colors and fonts.
 import { Image } from 'expo-image';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type PressableStateCallbackType } from 'react-native';
 
 import { SITE_MAX_WIDTH } from '@/lib/layout';
+import { SITE_NAV_LINKS } from '@/lib/nav-links';
 import { useAuth } from '@/state/auth';
 import { Colors, Radius, Spacing, Type } from '@/theme';
 
 type WebPressState = PressableStateCallbackType & { hovered?: boolean };
-
-const LINKS: { href: Href; label: string; match: (p: string) => boolean }[] = [
-  { href: '/', label: 'Discover', match: (p) => p === '/' || p.startsWith('/rv/') || p.startsWith('/tow-fit/') },
-  { href: '/ask', label: 'Ask AI', match: (p) => p.startsWith('/ask') },
-  { href: '/saved', label: 'Saved', match: (p) => p.startsWith('/saved') || p.startsWith('/compare') },
-  { href: '/inquiries', label: 'Inquiries', match: (p) => p.startsWith('/inquiries') || p.startsWith('/inquiry/') },
-];
 
 export function SiteNav() {
   const pathname = usePathname();
@@ -29,7 +23,7 @@ export function SiteNav() {
           <Image source={require('../../assets/images/logo-transparent.png')} style={styles.logo} contentFit="contain" />
         </Pressable>
         <View style={styles.links} accessibilityRole="menubar">
-          {LINKS.map((l) => {
+          {SITE_NAV_LINKS.map((l) => {
             const active = l.match(pathname);
             return (
               <Pressable

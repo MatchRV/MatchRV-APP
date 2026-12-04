@@ -19,11 +19,27 @@ const summary = (over: Partial<RvSummary> = {}): RvSummary => ({
 });
 
 describe('price-drop logic (mirrors refreshSavedPricesNow / updateSavedRvPrice)', () => {
-  it('flags a drop only when the live price is below a positive baseline', () => {
-    expect(computeSavedPriceUpdate(50000, 45000)).toEqual({ lastCheckedPriceUsd: 45000, hasPriceDrop: true });
-    expect(computeSavedPriceUpdate(50000, 52000)).toEqual({ lastCheckedPriceUsd: 52000, hasPriceDrop: false });
+  it('flags a drop only when the live price is below a positive baseline and meets thresholds', () => {
+    expect(computeSavedPriceUpdate(50000, 45000)).toEqual({
+      lastCheckedPriceUsd: 45000,
+      hasPriceDrop: true,
+      dropAmountUsd: 5000,
+      dropPct: 10,
+    });
+    // Anti-noise: $100 drop (0.2%) is filtered out under default 2% / $500 thresholds
+    expect(computeSavedPriceUpdate(50000, 49900)).toEqual({
+      lastCheckedPriceUsd: 49900,
+      hasPriceDrop: false,
+      dropAmountUsd: 100,
+      dropPct: 0.2,
+    });
+    // Honors custom lower threshold when shopper sets it
+    expect(
+      computeSavedPriceUpdate(50000, 49800, { minDropPct: 5.0, minDropAmountUsd: 200 })?.hasPriceDrop,
+    ).toBe(true);
+    expect(computeSavedPriceUpdate(50000, 52000)?.hasPriceDrop).toBe(false);
     expect(computeSavedPriceUpdate(50000, 50000)?.hasPriceDrop).toBe(false);
-    expect(computeSavedPriceUpdate(0, 45000)).toEqual({ lastCheckedPriceUsd: 45000, hasPriceDrop: false });
+    expect(computeSavedPriceUpdate(0, 45000)?.hasPriceDrop).toBe(false);
   });
 
   it('skips missing / non-positive live prices and clamps huge ones', () => {
@@ -38,11 +54,17 @@ describe('price-drop logic (mirrors refreshSavedPricesNow / updateSavedRvPrice)'
     expect(priceDropAmountUsd(saved({ hasPriceDrop: true, lastCheckedPriceUsd: 0 }))).toBe(0);
   });
 
-  it('checks at most 10 saved RVs and builds messages', () => {
+  it('checks at most 10 saved RVs and never reports false all-up-to-date when checks fail', () => {
     expect(selectRvsForPriceCheck(Array.from({ length: 14 }, (_, i) => saved({ id: `s${i}` })))).toHaveLength(10);
-    expect(priceDropMessage(1)).toBe('1 saved RV dropped in price!');
-    expect(priceDropMessage(3)).toBe('3 saved RVs dropped in price!');
-    expect(priceDropMessage(0)).toMatch(/all up to date/);
+    expect(priceDropMessage(1, { checkedCount: 1, failedCount: 0 })).toBe('1 saved RV dropped in price!');
+    expect(priceDropMessage(3, { checkedCount: 3, failedCount: 0 })).toBe('3 saved RVs dropped in price!');
+    expect(priceDropMessage(0, { checkedCount: 2, failedCount: 0 })).toMatch(/all up to date/);
+    // All checks failed -> must NOT say "all up to date"
+    const allFailed = priceDropMessage(0, { checkedCount: 0, failedCount: 3 });
+    expect(allFailed).toMatch(/failed/i);
+    expect(allFailed).not.toMatch(/all up to date/i);
+    // Partial failure -> explicitly notes failures
+    expect(priceDropMessage(0, { checkedCount: 2, failedCount: 1 })).toMatch(/1 check failed/i);
   });
 });
 
