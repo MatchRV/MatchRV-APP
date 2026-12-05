@@ -59,6 +59,21 @@ All values are read from the environment (`app.config.ts` + `src/lib/config.ts`)
 
 `EXPO_PUBLIC_*` values are bundled into the app. They are client configuration, not secrets, but still keep them out of git. For EAS builds, set them as EAS environment variables.
 
+## Website (Firebase Hosting)
+
+The shopper web app is the Expo web export on **Firebase Hosting**, not Vercel. `/api/mcp` is a **Cloud Function** (2nd gen) in `../functions` so the browser talks same-origin and Google Cloud credits cover the proxy.
+
+```powershell
+cd mobile
+npm run export:web
+cd ..
+copy .firebaserc.example .firebaserc
+# put the existing Firebase / GCP project id in .firebaserc (do not commit it)
+firebase deploy --only hosting,functions
+```
+
+Deploy only with the owner's go. After the first Hosting URL exists, add that domain in Firebase Auth authorized domains.
+
 ## Running
 
 ### Expo Go (quickest, browse features)

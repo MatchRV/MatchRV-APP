@@ -1,0 +1,49 @@
+{
+  "name": "matchrv-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MatchRV Windows desktop shell wrapping the Expo web build",
+  "main": "main.js",
+  "scripts": {
+    "build:web": "npm --prefix ../mobile run export:web && node scripts/copy-web.js",
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "npm run build:web && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.matchrv.desktop",
+    "productName": "MatchRV",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../mobile/assets/images/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "MatchRV Setup ${version}.exe"
+    }
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
+  }
+}
