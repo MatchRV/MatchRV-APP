@@ -18,7 +18,7 @@ export function RvPhoto({ uri, style }: { uri: string | null | undefined; style?
     <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri} />
   ) : (
     <View style={[styles.photo, styles.photoPlaceholder, style]}>
-      <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: 120, height: 36, opacity: 0.35 }} contentFit="contain" />
+      <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: '70%', maxWidth: 120, aspectRatio: 931 / 284, opacity: 0.35 }} contentFit="contain" />
     </View>
   );
 }
