@@ -1,10 +1,9 @@
 // Two-step verified dealer inquiry: prepare_dealer_inquiry (sends nothing) → preview → explicit
-// confirm → send_dealer_inquiry → record in Firestore; status via get_dealer_inquiry_status (Inquiries tab).
+// confirm → send_dealer_inquiry → optional Firestore record when signed in; works for guests too.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 
-import { SignInGate } from '@/components/sign-in-gate';
 import { Button, Card, Field, Loading, Notice } from '@/components/ui';
 import { WidePageHeader } from '@/components/page-header';
 import { showAlert } from '@/lib/dialog';
@@ -39,15 +38,27 @@ export default function InquiryScreen() {
   const [message, setMessage] = useState(
     `Hi, I'm interested in the ${detail?.title ?? 'RV'}${detail?.stockNumber ? ` (stock #${detail.stockNumber})` : ''}. Is it still available, and what is the out-the-door price?`,
   );
+  const messageEditedRef = useRef(false);
   const [dryRun, setDryRun] = useState(false);
   const [flow, setFlow] = useState<Flow>({ kind: 'idle' });
 
   useEffect(() => {
-    if (!detail) void mcp.getRv(unitId).then(setDetail).catch(() => {});
+    if (!detail) {
+      void mcp
+        .getRv(unitId)
+        .then((loaded) => {
+          setDetail(loaded);
+          if (!messageEditedRef.current) {
+            setMessage(
+              `Hi, I'm interested in the ${loaded.title}${loaded.stockNumber ? ` (stock #${loaded.stockNumber})` : ''}. Is it still available, and what is the out-the-door price?`,
+            );
+          }
+        })
+        .catch(() => {});
+    }
   }, [detail, unitId]);
 
   if (initializing) return <Loading />;
-  if (!user) return <SignInGate feature="dealer inquiries" />;
 
   const prepare = async () => {
     setFlow({ kind: 'preparing' });
@@ -63,7 +74,9 @@ export default function InquiryScreen() {
     setFlow({ kind: 'sending', preview });
     try {
       const receipt = await mcp.sendDealerInquiry(preview.confirmationToken, dryRun);
-      await recordInquiry(unitId, preview, receipt, detail);
+      if (user) {
+        await recordInquiry(unitId, preview, receipt, detail);
+      }
       setFlow({ kind: 'sent', receipt, preview });
       toast(receipt.dryRun ? 'Test inquiry validated (dry run)' : `Inquiry sent to ${preview.dealerName}`);
     } catch (e) {
@@ -80,14 +93,27 @@ export default function InquiryScreen() {
   };
 
   if (flow.kind === 'sent') {
+    const replyContact = [flow.preview.shopperEmail, flow.preview.shopperPhone].filter(Boolean).join(' or ');
     return (
       <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         <Notice title={flow.receipt.dryRun ? 'Test inquiry validated' : 'Inquiry sent'}>{flow.receipt.statusMessage}</Notice>
-        <Text style={[Type.bodySmall, { color: Colors.textMuted, marginBottom: Spacing.lg }]}>
-          Inquiry ID {flow.receipt.inquiryId} · status {flow.receipt.status.replace(/_/g, ' ')}. Track replies on the Inquiries tab.
-        </Text>
+        <Card style={{ marginBottom: Spacing.lg }}>
+          <Text style={[Type.titleSmall, { color: Colors.text }]}>To: {flow.preview.dealerName}</Text>
+          <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.xs }]}>
+            Inquiry ID {flow.receipt.inquiryId} · status {flow.receipt.status.replace(/_/g, ' ')}
+          </Text>
+          <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
+            {user
+              ? 'Track replies on the Inquiries tab.'
+              : replyContact
+                ? `The dealership will reply directly to ${replyContact}. Save this Inquiry ID for your records.`
+                : 'Save this Inquiry ID for your records.'}
+          </Text>
+        </Card>
         <Button title="Done" onPress={() => router.back()} />
-        <Button title="View Inquiries" variant="ghost" onPress={() => router.navigate('/inquiries')} style={{ marginTop: Spacing.sm }} />
+        {user ? (
+          <Button title="View Inquiries" variant="ghost" onPress={() => router.navigate('/inquiries')} style={{ marginTop: Spacing.sm }} />
+        ) : null}
       </ScrollView>
     );
   }
@@ -142,7 +168,15 @@ export default function InquiryScreen() {
             <Field label="Your Full Name *" value={name} onChangeText={setName} autoComplete="name" />
             <Field label="Email Address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
             <Field label="Phone Number (optional if email provided)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-            <Field label="Message to Dealer *" value={message} onChangeText={(t) => setMessage(t.slice(0, 1800))} multiline />
+            <Field
+              label="Message to Dealer *"
+              value={message}
+              onChangeText={(t) => {
+                messageEditedRef.current = true;
+                setMessage(t.slice(0, 1800));
+              }}
+              multiline
+            />
             <Button
               title={flow.kind === 'preparing' ? 'Preparing verified preview…' : 'Preview Inquiry (Sends Nothing)'}
               loading={flow.kind === 'preparing'}

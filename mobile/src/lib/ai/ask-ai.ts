@@ -27,22 +27,29 @@ export interface ParseOutcome {
   fallbackReason: string | null;
 }
 
-/** Tries the primary provider (if available), falling back to the deterministic one on any failure. */
+/** Tries one or more primary providers in order, falling back to the deterministic one on any failure. */
 export async function parseWithFallback(
   prompt: string,
-  primary: AskAiProvider | null,
+  primary: AskAiProvider | AskAiProvider[] | null,
   fallback: AskAiProvider,
 ): Promise<ParseOutcome> {
+  const primaries = primary == null ? [] : Array.isArray(primary) ? primary : [primary];
   let fallbackReason: string | null = null;
-  if (primary && primary.isAvailable()) {
+  let anyAvailable = false;
+
+  for (const provider of primaries) {
+    if (!provider.isAvailable()) continue;
+    anyAvailable = true;
     try {
-      const parsed = await primary.parse(prompt);
-      return { parsed, source: primary.id, fallbackReason: null };
+      const parsed = await provider.parse(prompt);
+      return { parsed, source: provider.id, fallbackReason: null };
     } catch (e) {
-      fallbackReason = e instanceof Error && e.message ? e.message : 'Firebase AI request failed';
+      fallbackReason = e instanceof Error && e.message ? e.message : `${provider.label} request failed`;
     }
-  } else if (primary) {
-    fallbackReason = 'Firebase AI Logic is not configured in this build.';
+  }
+
+  if (primaries.length > 0 && !anyAvailable) {
+    fallbackReason = 'AI parsing is not configured in this build.';
   }
   const parsed = await fallback.parse(prompt);
   return { parsed, source: fallback.id, fallbackReason };
@@ -51,7 +58,7 @@ export async function parseWithFallback(
 export async function runAgentSearch(
   userPrompt: string,
   deps: {
-    primary: AskAiProvider | null;
+    primary: AskAiProvider | AskAiProvider[] | null;
     fallback: AskAiProvider;
     search: (filter: RvSearchFilter) => Promise<McpSearchResult>;
   },

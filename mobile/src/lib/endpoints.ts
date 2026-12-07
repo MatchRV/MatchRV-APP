@@ -28,3 +28,13 @@ export function resolveMarketPulseBase(opts: { host: string | null; configured: 
   if (opts.host == null || MATCHRV_HOSTS.has(opts.host)) return MATCHRV_ORIGIN;
   return null;
 }
+
+/**
+ * Server-backed Ask AI parse endpoint (uses the server's GEMINI_API_KEY, no Firebase required).
+ * Enabled on matchrv.com, desktop (via IPC fetch), and native apps; off on other web hosts unless configured.
+ */
+export function resolveAskAiEndpoint(opts: { desktop: boolean; host: string | null; configured: string | null }): string | null {
+  if (opts.configured) return opts.configured;
+  if (opts.desktop || opts.host == null || MATCHRV_HOSTS.has(opts.host)) return `${MATCHRV_ORIGIN}/api/agent/parse-query`;
+  return null;
+}

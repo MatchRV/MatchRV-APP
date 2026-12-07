@@ -17,6 +17,8 @@ export const config = {
   mcpUrl: clean(process.env.EXPO_PUBLIC_MCP_URL) ?? DEFAULT_MCP_ENDPOINT,
   /** Customer-surface Market Pulse API base (e.g. https://matchrv.com/market-pulse or http://127.0.0.1:8000). */
   marketPulseUrl: clean(process.env.EXPO_PUBLIC_MARKET_PULSE_URL) ?? null,
+  /** Optional override for the server-backed Ask AI parse endpoint (defaults to https://matchrv.com/api/agent/parse-query). */
+  askAiUrl: clean(process.env.EXPO_PUBLIC_ASK_AI_URL) ?? null,
   /** Named Firestore database (the Kotlin app uses a non-default database id). */
   firestoreDatabaseId: clean(process.env.EXPO_PUBLIC_FIRESTORE_DATABASE_ID),
   /** Same default model name as AskAiRepository.kt. */

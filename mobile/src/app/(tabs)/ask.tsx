@@ -11,7 +11,7 @@ import { errorMessage, formatCount } from '@/lib/format';
 import { openRv } from '@/lib/nav';
 import { usePageWidth } from '@/lib/layout';
 import { applyDetailToSummary, hydrateUnits, useDiscover } from '@/state/discover';
-import { askAiFallback, askAiPrimary, mcp } from '@/state/services';
+import { askAiFallback, askAiPrimary, askAiProviders, askAiServer, mcp } from '@/state/services';
 import { useUserData } from '@/state/user-data';
 import { Colors, Radius, Spacing, Type } from '@/theme';
 
@@ -39,7 +39,7 @@ export default function AskAiScreen() {
     track('agent_search', { queryText: prompt.trim() });
     try {
       const result = await runAgentSearch(prompt, {
-        primary: askAiPrimary,
+        primary: askAiProviders,
         fallback: askAiFallback,
         search: (f) => mcp.searchRvs(f, [], 10),
       });
@@ -105,7 +105,11 @@ export default function AskAiScreen() {
               ) : null}
               <Card>
                 <Text style={[Type.labelSmall, { color: Colors.accent }]}>
-                  {state.result.source === 'firebase-ai' ? askAiPrimary.label : askAiFallback.label}
+                  {state.result.source === 'server-ai'
+                    ? askAiServer.label
+                    : state.result.source === 'firebase-ai'
+                      ? askAiPrimary.label
+                      : askAiFallback.label}
                   {state.result.eligibleUnitsCount != null ? ` · searched ${formatCount(state.result.eligibleUnitsCount)} live RVs` : ''}
                 </Text>
                 <Text style={[Type.bodyLarge, { color: Colors.text, marginVertical: Spacing.sm }]}>{state.result.agentSummary}</Text>

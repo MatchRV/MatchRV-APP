@@ -1,4 +1,4 @@
-import { resolveMarketPulseBase, resolveMcpEndpoint } from '../endpoints';
+import { resolveAskAiEndpoint, resolveMarketPulseBase, resolveMcpEndpoint } from '../endpoints';
 
 const configured = 'https://matchrv.com/mcp';
 
@@ -25,5 +25,17 @@ describe('Market Pulse base per surface', () => {
     expect(resolveMarketPulseBase({ host: null, configured: null })).toBe('https://matchrv.com');
     expect(resolveMarketPulseBase({ host: 'matchrv-app.web.app', configured: null })).toBeNull();
     expect(resolveMarketPulseBase({ host: 'localhost', configured: 'http://127.0.0.1:10000' })).toBe('http://127.0.0.1:10000');
+  });
+});
+
+describe('Ask AI endpoint per surface', () => {
+  it('uses matchrv.com/api/agent/parse-query on matchrv.com, desktop, and native', () => {
+    expect(resolveAskAiEndpoint({ desktop: false, host: 'matchrv.com', configured: null })).toBe('https://matchrv.com/api/agent/parse-query');
+    expect(resolveAskAiEndpoint({ desktop: true, host: 'localhost', configured: null })).toBe('https://matchrv.com/api/agent/parse-query');
+    expect(resolveAskAiEndpoint({ desktop: false, host: null, configured: null })).toBe('https://matchrv.com/api/agent/parse-query');
+    expect(resolveAskAiEndpoint({ desktop: false, host: 'matchrv-app.web.app', configured: null })).toBeNull();
+    expect(resolveAskAiEndpoint({ desktop: false, host: 'localhost', configured: 'http://127.0.0.1:10000/api/agent/parse-query' })).toBe(
+      'http://127.0.0.1:10000/api/agent/parse-query',
+    );
   });
 });

@@ -2,13 +2,14 @@ import { Platform } from 'react-native';
 
 import { FirebaseAiProvider } from '@/lib/ai/firebase-provider';
 import { LocalKeywordProvider } from '@/lib/ai/local-parser';
+import { ServerAskAiProvider } from '@/lib/ai/server-provider';
 import { config } from '@/lib/config';
 import { getDesktopBridge } from '@/lib/desktop';
 import { getDb, getFirebaseApp } from '@/lib/firebase/app';
 import { MatchRvFirestoreRepository } from '@/lib/firebase/repository';
 import { MarketPulseClient } from '@/lib/market-pulse/client';
 import { MatchRvMcpClient } from '@/lib/mcp/client';
-import { resolveMarketPulseBase, resolveMcpEndpoint } from '@/lib/endpoints';
+import { resolveAskAiEndpoint, resolveMarketPulseBase, resolveMcpEndpoint } from '@/lib/endpoints';
 
 function webHostname(): string | null {
   if (Platform.OS !== 'web') return null;
@@ -58,5 +59,10 @@ export function getRepository(): MatchRvFirestoreRepository | null {
   return repo;
 }
 
+export const askAiServer = new ServerAskAiProvider(
+  resolveAskAiEndpoint({ desktop, host, configured: config.askAiUrl }),
+  platformFetch,
+);
 export const askAiPrimary = new FirebaseAiProvider(getFirebaseApp, config.geminiModel);
+export const askAiProviders = [askAiServer, askAiPrimary];
 export const askAiFallback = new LocalKeywordProvider();
