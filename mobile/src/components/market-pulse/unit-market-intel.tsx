@@ -1,6 +1,6 @@
-// Shopper-only Market Pulse intelligence card embedded inside /rv/[id] on matchrv.com.
-// Shows Asking Comps, k>=3 Verified Closing Comps, True DOM / Relist Caught, Price History,
-// VIN threshold price-drop alert, and Verify Your Closing with explicit privacy & reward terms.
+// Shopper-only Market Pulse card on /rv/[id]: asking-price comps, days listed, relists and
+// price history from MatchRV's own data. Verified closing comps stay "collecting" until
+// MatchRV has them. The VIN alert and closing-upload UI is built but switched off.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -17,6 +17,12 @@ import { Brand, Colors, Radius, Spacing, Type } from '@/theme';
 
 import { DealRatingBadge, TrueDomBadge } from './deal-badges';
 import { PriceHistoryChart } from './price-history-chart';
+
+/**
+ * Buyer closing-price uploads (with the $50 credit) and emailed VIN price-drop alerts need a
+ * server, storage and reward terms MatchRV has not launched. Off until Jonathan approves them.
+ */
+const PULSE_SUBMISSIONS_ENABLED = false;
 
 export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
   const { user } = useAuth();
@@ -36,9 +42,7 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
 
   // Verify Your Closing form state
   const [showVerify, setShowVerify] = useState(false);
-  const [closingPrice, setClosingPrice] = useState(() =>
-    detail.priceUsd && detail.priceUsd > 0 ? String(Math.round((detail.priceUsd * 0.94) / 100) * 100) : '',
-  );
+  const [closingPrice, setClosingPrice] = useState('');
   const [buyerEmail, setBuyerEmail] = useState(() => user?.email ?? '');
   const [documentRef, setDocumentRef] = useState('');
   const [submittingClose, setSubmittingClose] = useState(false);
@@ -163,7 +167,7 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
       ) : intel ? (
         <>
           <View style={{ marginTop: Spacing.sm }}>
-            <TrueDomBadge trueDom={intel.true_dom} relistCount={intel.relist_count} />
+            <TrueDomBadge trueDom={intel.true_dom} listedSince={intel.listed_since ?? null} relistCount={intel.relist_count} />
           </View>
 
           <View style={styles.compGrid}>
@@ -223,12 +227,20 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
           </View>
 
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
-            Privacy &amp; integrity: {intel.comps.inferred_delist_comp_count} inferred delisting(s) excluded from
-            verified closing medians. Call-for-Price units are excluded from asking medians.
+            Compared with {intel.comps.active_comp_count} dealer asking prices
+            {intel.comps.distinct_dealers != null ? ` from ${intel.comps.distinct_dealers} dealers` : ''} for the same make,
+            model and floorplan within one model year. A rating needs at least 5 listings from 3 dealers. Call-for-Price
+            units are left out. MatchRV has no verified sale prices yet.
           </Text>
 
           <PriceHistoryChart points={intel.price_history} />
 
+          {!PULSE_SUBMISSIONS_ENABLED ? (
+            <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
+              Save this RV to see price changes in Saved RVs. These are dealer asking prices, not sale prices.
+            </Text>
+          ) : null}
+          {PULSE_SUBMISSIONS_ENABLED ? (
           <View style={styles.actionRow}>
             <Button
               title={watchDone ? '✓ VIN Price-Drop Alert Active' : 'Track VIN Price Drops (≥2% / ≥$500)'}
@@ -247,6 +259,7 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
               style={{ flex: 1 }}
             />
           </View>
+          ) : null}
         </>
       ) : null}
 
@@ -256,7 +269,7 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
         </View>
       ) : null}
 
-      {showVerify ? (
+      {PULSE_SUBMISSIONS_ENABLED && showVerify ? (
         <View style={styles.verifyBox}>
           <Text style={[Type.titleSmall, { color: Brand.aquaSoft }]}>
             Verify Your Closing — Earn a $50 RV Inspection / Road-Assist Credit

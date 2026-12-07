@@ -109,6 +109,7 @@ export class MarketPulseClient {
   matchUnitIntel(
     unit: Pick<
       RvDetail,
+      | 'unitId'
       | 'vin'
       | 'rvType'
       | 'condition'
@@ -122,6 +123,7 @@ export class MarketPulseClient {
     >,
   ): Promise<MarketPulseUnitIntel> {
     const params = new URLSearchParams();
+    if (unit.unitId) params.set('unit_id', unit.unitId);
     if (unit.vin) params.set('vin', unit.vin);
     if (unit.rvType) params.set('rv_class', unit.rvType);
     if (unit.condition) params.set('condition', unit.condition);

@@ -56,6 +56,7 @@ describe('MarketPulseClient customer-surface isolation', () => {
     expect(seenHeaders!.has('X-Demo-Persona')).toBe(false);
 
     await client.matchUnitIntel({
+      unitId: 'vin:573GD2222N1234567',
       vin: '573GD2222N1234567',
       rvType: 'fifth_wheel',
       condition: 'used',
@@ -69,6 +70,7 @@ describe('MarketPulseClient customer-surface isolation', () => {
     });
     expect(seenUrl).toContain('https://matchrv.com/api/market-pulse/listings/match?');
     expect(seenUrl).toContain('is_call_for_price=true');
+    expect(seenUrl).toContain('unit_id=vin%3A573GD2222N1234567');
   });
 });
 

@@ -14,7 +14,7 @@ export interface PriceDropThreshold {
 }
 
 export interface MarketPulseSampleComp {
-  id: number;
+  id: string | number;
   title: string;
   condition: string;
   length_ft: number;
@@ -23,7 +23,7 @@ export interface MarketPulseSampleComp {
   dealer_name: string;
   state: string;
   macro_region: string;
-  days_on_market: number;
+  days_on_market: number | null;
 }
 
 export interface MarketPulseComps {
@@ -31,6 +31,8 @@ export interface MarketPulseComps {
   confidence_score: string;
   deal_rating: DealRating;
   active_comp_count: number;
+  /** Different dealers behind the asking comps. */
+  distinct_dealers?: number;
   inferred_delist_comp_count: number;
   asking_median: number | null;
   asking_p25: number | null;
@@ -60,10 +62,16 @@ export interface MarketPulsePricePoint {
 }
 
 export interface MarketPulseUnitIntel {
-  matched_by: 'vin' | 'segment';
+  matched_by: 'vin' | 'unit' | 'segment';
   listing_id: number | null;
   vin: string | null;
   true_dom: number | null;
+  /** MatchRV unit id when the listing was found. */
+  unit_id?: string | null;
+  /** First day MatchRV saw the unit (YYYY-MM-DD). true_dom counts from here, so it is a lower bound. */
+  listed_since?: string | null;
+  dom_is_lower_bound?: boolean;
+  tracking_since?: string | null;
   relist_count: number;
   price_drop_count: number;
   total_price_drop_amount: number;
@@ -77,6 +85,10 @@ export interface MarketPulseUnitIntel {
 
 export interface MarketPulseReport {
   condition_filter: string;
+  /** Day MatchRV's price tracking began (YYYY-MM-DD). */
+  tracking_since?: string | null;
+  built_at?: string | null;
+  history_built_at?: string | null;
   methodology: {
     lane: string;
     k_anonymity_rule: string;
