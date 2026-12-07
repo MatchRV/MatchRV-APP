@@ -69,7 +69,9 @@ export class MarketPulseClient {
   constructor(options: MarketPulseClientOptions = {}) {
     const trimmed = options.baseUrl?.trim().replace(/\/+$/, '') ?? '';
     this.baseUrl = trimmed.length > 0 ? trimmed : null;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // Wrap the global so it is never called with `this` bound to the client:
+    // browsers throw "Illegal invocation" when window.fetch loses its receiver.
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
   }
 
   get isConfigured(): boolean {

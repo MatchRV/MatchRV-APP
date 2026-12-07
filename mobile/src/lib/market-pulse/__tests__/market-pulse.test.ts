@@ -72,6 +72,22 @@ describe('MarketPulseClient customer-surface isolation', () => {
     expect(seenUrl).toContain('is_call_for_price=true');
     expect(seenUrl).toContain('unit_id=vin%3A573GD2222N1234567');
   });
+
+  it('calls the global fetch without rebinding it to the client (browser "Illegal invocation")', async () => {
+    const original = globalThis.fetch;
+    // Browsers reject window.fetch when `this` is anything but the window/undefined.
+    const strictFetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: async () => ({}) } as Response);
+    };
+    globalThis.fetch = strictFetch as unknown as typeof fetch;
+    try {
+      const client = new MarketPulseClient({ baseUrl: 'https://matchrv.com' });
+      await expect(client.request('/api/pulse?condition=USED')).resolves.toEqual({});
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });
 
 describe('Honest comp formatting & k>=3 privacy enforcement', () => {
