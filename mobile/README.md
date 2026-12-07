@@ -27,11 +27,11 @@ The same app also runs as a website, so buyers can learn it in a browser before 
 EXPO_WEB_BASE_URL=/app npx expo export --platform web --output-dir dist-web
 ```
 
-`EXPO_WEB_BASE_URL` sets the sub-path (`/app`); native builds ignore it. The infrastructure repo copies the export into `artifacts/api-server/buyer-app` with `scripts/sync-buyer-app.sh` and serves it at `matchrv.com/app`, where the app's calls to `https://matchrv.com/mcp` are allowed by CORS.
+`EXPO_WEB_BASE_URL` sets the sub-path (`/app`); native builds ignore it. The infrastructure repo copies the export into `artifacts/api-server/buyer-app` with `scripts/sync-buyer-app.sh` and serves it at `matchrv.com/app`. On `matchrv.com` the app calls `/mcp` on the same server; on any other web host it calls the `/api/mcp` proxy described under Website (Firebase Hosting).
 
 Phones (and any browser window narrower than 900px) get the app exactly as it is. Wider browser windows get a full website layout built from the same screens and components (`src/lib/layout.ts`):
 - A site header (`src/components/site-nav.tsx`) with the logo, Discover, Ask AI, Saved, Inquiries and Sign in, in place of the bottom tabs and screen headers.
-- Pages centered at up to 1240px. Discover shows a 3–5 column grid, or the swipe card beside an "Up next" list, with ← / → keys for pass / save. Filters open as a side panel. The RV page puts photos and specs on the left and price and actions on the right.
+- Pages centered at up to 1240px. Discover shows a 3–5 column grid, or the swipe card beside an "Up next" list, with ← / → keys for pass / save. Filters open as a centered dialog, and the RV page uses a two-column layout (both from the desktop work, at 768px and up).
 - Alerts and confirms (sign-in prompt, "Send to dealer?") use the browser's dialogs, because React Native's `Alert` does nothing on the web.
 - Without Firebase web config, the website says accounts are coming soon instead of the developer "browse-only" notice. Add the `EXPO_PUBLIC_FIREBASE_*` and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` values (and `matchrv.com` as an authorized domain in Firebase Auth) to turn on saving and dealer inquiries.
 - Local notifications for alerts don't exist on the web.
@@ -77,6 +77,21 @@ All values are read from the environment (`app.config.ts` + `src/lib/config.ts`)
 | `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST` | Optional paths to native Firebase files. They are only used if the file exists, and both file types are gitignored. The JS SDK doesn't need them |
 
 `EXPO_PUBLIC_*` values are bundled into the app. They are client configuration, not secrets, but still keep them out of git. For EAS builds, set them as EAS environment variables.
+
+## Website (Firebase Hosting)
+
+The shopper web app is the Expo web export on **Firebase Hosting**, not Vercel. `/api/mcp` is a **Cloud Function** (2nd gen) in `../functions` so the browser talks same-origin and Google Cloud credits cover the proxy.
+
+```powershell
+cd mobile
+npm run export:web
+cd ..
+copy .firebaserc.example .firebaserc
+# put the existing Firebase / GCP project id in .firebaserc (do not commit it)
+firebase deploy --only hosting,functions
+```
+
+Deploy only with the owner's go. After the first Hosting URL exists, add that domain in Firebase Auth authorized domains.
 
 ## Running
 
