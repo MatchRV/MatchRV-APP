@@ -106,7 +106,7 @@ export default function InquiryScreen() {
             {user
               ? 'Track replies on the Inquiries tab.'
               : replyContact
-                ? `The dealership will reply directly to ${replyContact}. Save this Inquiry ID for your records.`
+                ? `Replies about this RV will come to ${replyContact}. Save this Inquiry ID for your records.`
                 : 'Save this Inquiry ID for your records.'}
           </Text>
         </Card>
