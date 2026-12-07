@@ -135,8 +135,8 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
       <Card style={{ marginTop: Spacing.lg }}>
         <Text style={[Type.titleMedium, { color: Colors.text }]}>RV Market Pulse Intelligence</Text>
         <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: 4 }]}>
-          Live asking comps, k ≥ 3 verified closing ranges, True Days on Market, and price history will appear here once
-          connected to the customer Market Pulse API (`EXPO_PUBLIC_MARKET_PULSE_URL`). No placeholder comps are shown.
+          Price comparisons and price history for this RV are available on matchrv.com. They are not shown in this
+          version of the app, and no placeholder numbers are shown instead.
         </Text>
       </Card>
     );
@@ -158,7 +158,7 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
 
       {loading ? (
         <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
-          Checking asking comps and verified closing benchmarks…
+          Checking dealer asking prices for similar RVs…
         </Text>
       ) : fetchError ? (
         <View style={{ marginTop: Spacing.sm }}>
@@ -198,10 +198,13 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
               ) : null}
             </View>
 
-            <View style={[styles.compBox, styles.verifiedBox]}>
-              {(() => {
-                const vc = verifiedClosingDisplay(intel.comps);
-                return (
+            {(() => {
+              const vc = verifiedClosingDisplay(intel.comps);
+              // No closing-price program is running yet, so an empty "collecting" box would overstate it.
+              // The footer already says MatchRV has no verified sale prices.
+              if (!vc.available) return null;
+              return (
+                <View style={[styles.compBox, styles.verifiedBox]}>
                   <>
                     <Text style={[Type.labelSmall, { color: Brand.aquaSoft }]}>
                       VERIFIED CLOSING COMPS ({intel.comps.verified_geo_scope.replace(/_/g, ' ')})
@@ -221,9 +224,9 @@ export function UnitMarketIntel({ detail }: { detail: RvDetail }) {
                       </Text>
                     ) : null}
                   </>
-                );
-              })()}
-            </View>
+                </View>
+              );
+            })()}
           </View>
 
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
