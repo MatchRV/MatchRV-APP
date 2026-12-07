@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/tabs';
 import { Text, type ColorValue } from 'react-native';
 
+import { useIsWide } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { Colors, Fonts } from '@/theme';
 
@@ -12,8 +13,11 @@ const icon = (glyph: string) =>
 
 export default function TabsLayout() {
   const { user } = useAuth();
+  // Wide browser windows use the site header (SiteNav) instead of the tab bar.
+  const wide = useIsWide();
   return (
     <Tabs
+      tabBar={wide ? () => null : undefined}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: Colors.accent,
@@ -22,6 +26,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: Fonts.body },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Discover', tabBarIcon: icon('◈') }} />
+      <Tabs.Screen name="pulse" options={{ title: 'Pulse', tabBarIcon: icon('◔') }} />
       <Tabs.Screen name="ask" options={{ title: 'Ask AI', tabBarIcon: icon('✦') }} />
       <Tabs.Screen name="saved" options={{ title: 'Saved', tabBarIcon: icon('♥') }} />
       <Tabs.Screen name="inquiries" options={{ title: 'Inquiries', tabBarIcon: icon('✉') }} />

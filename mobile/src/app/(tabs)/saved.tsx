@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RvListRow } from '@/components/rv-card';
 import { SignInGate } from '@/components/sign-in-gate';
-import { Button, Card, Chip, Loading, Notice } from '@/components/ui';
+import { Button, Card, Chip, Field, Loading, Notice } from '@/components/ui';
 import { formatPrice } from '@/lib/format';
+import { DEFAULT_PRICE_DROP_THRESHOLDS } from '@/lib/logic/price-drop';
 import { alertToSearchFilter, priceDropAmountUsd } from '@/lib/models/firestore';
 import { openRv } from '@/lib/nav';
 import { areAlertNotificationsEnabled, disableAlertNotifications, enableAlertNotifications } from '@/lib/notifications';
+import { usePageWidth } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { useDiscover } from '@/state/discover';
 import { useToast } from '@/state/toast';
@@ -49,10 +51,18 @@ function NotificationToggle() {
 }
 
 export default function SavedScreen() {
+  const page = usePageWidth(960);
   const { user, initializing } = useAuth();
   const ud = useUserData();
   const discover = useDiscover();
   const [tab, setTab] = useState<'rvs' | 'alerts'>('rvs');
+  const [minDropPct, setMinDropPct] = useState(String(DEFAULT_PRICE_DROP_THRESHOLDS.minDropPct));
+  const [minDropAmount, setMinDropAmount] = useState(String(DEFAULT_PRICE_DROP_THRESHOLDS.minDropAmountUsd));
+
+  const parsedThresholds = {
+    minDropPct: Math.max(0, Number(minDropPct) || DEFAULT_PRICE_DROP_THRESHOLDS.minDropPct),
+    minDropAmountUsd: Math.max(0, Number(minDropAmount) || DEFAULT_PRICE_DROP_THRESHOLDS.minDropAmountUsd),
+  };
 
   if (initializing) return <Loading />;
   if (!user) {
@@ -69,11 +79,17 @@ export default function SavedScreen() {
         <Chip label={`Saved RVs (${ud.savedRvs.data.length})`} selected={tab === 'rvs'} onPress={() => setTab('rvs')} />
         <Chip label={`Search Alerts (${ud.alerts.data.length})`} selected={tab === 'alerts'} onPress={() => setTab('alerts')} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         {tab === 'rvs' ? (
           <>
             <View style={styles.row}>
-              <Button title={ud.isCheckingPrices ? 'Checking…' : 'Check Drops'} variant="outline" loading={ud.isCheckingPrices} onPress={ud.refreshPricesNow} style={{ flex: 1 }} />
+              <Button
+                title={ud.isCheckingPrices ? 'Checking…' : 'Check Drops'}
+                variant="outline"
+                loading={ud.isCheckingPrices}
+                onPress={() => ud.refreshPricesNow(parsedThresholds)}
+                style={{ flex: 1 }}
+              />
               <Button
                 title={`Compare (${ud.compareIds.length})`}
                 disabled={ud.compareIds.length < 2}
@@ -81,7 +97,29 @@ export default function SavedScreen() {
                 style={{ flex: 1 }}
               />
             </View>
-            <Text style={[Type.bodySmall, { color: Colors.textMuted, marginBottom: Spacing.md }]}>Tap “Compare” on 2–4 saved RVs to see them side by side.</Text>
+            <View style={styles.thresholdRow}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Min Drop %"
+                  keyboardType="numeric"
+                  value={minDropPct}
+                  onChangeText={setMinDropPct}
+                  placeholder="2"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Min Drop ($)"
+                  keyboardType="numeric"
+                  value={minDropAmount}
+                  onChangeText={setMinDropAmount}
+                  placeholder="500"
+                />
+              </View>
+            </View>
+            <Text style={[Type.bodySmall, { color: Colors.textMuted, marginBottom: Spacing.md }]}>
+              Anti-noise filter: alerts trigger on drops ≥{parsedThresholds.minDropPct}% or ≥${parsedThresholds.minDropAmountUsd}. Tap “Compare” on 2–4 saved RVs to see them side by side.
+            </Text>
             {ud.savedRvs.status === 'loading' ? <Loading /> : null}
             {ud.savedRvs.status === 'error' ? <Notice tone="error">{ud.savedRvs.error}</Notice> : null}
             {ud.savedRvs.status === 'ready' && ud.savedRvs.data.length === 0 ? (
@@ -168,6 +206,7 @@ export default function SavedScreen() {
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
   row: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center', marginBottom: Spacing.sm },
+  thresholdRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xs },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',

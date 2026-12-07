@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { useAuth } from '@/state/auth';
 import { Colors, Spacing, Type } from '@/theme';
@@ -19,9 +19,15 @@ export function SignInGate({ feature }: { feature: string }) {
         <Button title="Sign in with Google" onPress={() => router.push('/account')} />
       ) : (
         <View>
-          <Notice tone="warn" title="Browse-only mode">
-            Firebase isn&apos;t configured in this build, so accounts are disabled. See README → Environment variables.
-          </Notice>
+          {Platform.OS === 'web' ? (
+            <Notice tone="info" title="Accounts are coming soon">
+              You can swipe, search, ask AI and check tow fit right now. Saving RVs and messaging dealers open up when MatchRV accounts launch.
+            </Notice>
+          ) : (
+            <Notice tone="warn" title="Browse-only mode">
+              Firebase isn&apos;t configured in this build, so accounts are disabled. See README → Environment variables.
+            </Notice>
+          )}
         </View>
       )}
     </Centered>

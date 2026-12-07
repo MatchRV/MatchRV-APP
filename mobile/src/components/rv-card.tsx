@@ -1,16 +1,24 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DealRatingBadge, TrueDomBadge } from '@/components/market-pulse/deal-badges';
 import { formatDistance, formatLength, formatPrice, formatWeight } from '@/lib/format';
+import type { DealRating } from '@/lib/market-pulse/types';
 import { rvTypeLabel, type RvSummary } from '@/lib/models/rv';
 import { Brand, Colors, Radius, Spacing, Type } from '@/theme';
+
+export interface RvCardMarketIntel {
+  dealRating?: DealRating | null;
+  trueDom?: number | null;
+  relistCount?: number;
+}
 
 export function RvPhoto({ uri, style }: { uri: string | null | undefined; style?: object }) {
   return uri ? (
     <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri} />
   ) : (
     <View style={[styles.photo, styles.photoPlaceholder, style]}>
-      <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: 120, height: 36, opacity: 0.35 }} contentFit="contain" />
+      <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: '70%', maxWidth: 120, aspectRatio: 931 / 284, opacity: 0.35 }} contentFit="contain" />
     </View>
   );
 }
@@ -22,7 +30,7 @@ function metaLine(rv: RvSummary): string {
 }
 
 /** Full-height card for the swipe deck. */
-export function SwipeCardContent({ rv }: { rv: RvSummary }) {
+export function SwipeCardContent({ rv, marketIntel }: { rv: RvSummary; marketIntel?: RvCardMarketIntel | null }) {
   return (
     <View style={styles.swipeCard}>
       <RvPhoto uri={rv.thumbnailUrl} style={{ flex: 1 }} />
@@ -32,7 +40,9 @@ export function SwipeCardContent({ rv }: { rv: RvSummary }) {
           {rv.condition ? <Badge text={rv.condition} /> : null}
           {rv.verified ? <Badge text="Verified" accent /> : null}
           {rv.matchScore != null ? <Badge text={`${rv.matchScore}% match`} accent /> : null}
+          {marketIntel?.dealRating ? <DealRatingBadge rating={marketIntel.dealRating} /> : null}
         </View>
+        {marketIntel ? <TrueDomBadge trueDom={marketIntel.trueDom} relistCount={marketIntel.relistCount} /> : null}
         <Text style={[Type.titleLarge, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}
         </Text>
@@ -48,18 +58,50 @@ export function SwipeCardContent({ rv }: { rv: RvSummary }) {
   );
 }
 
-export function RvGridItem({ rv, onPress, width }: { rv: RvSummary; onPress: () => void; width: number }) {
+export function RvGridItem({
+  rv,
+  onPress,
+  width,
+  detailed,
+  marketIntel,
+}: {
+  rv: RvSummary;
+  onPress: () => void;
+  width: number;
+  detailed?: boolean;
+  marketIntel?: RvCardMarketIntel | null;
+}) {
   return (
     <Pressable onPress={onPress} style={[styles.gridItem, { width }]} accessibilityRole="button" accessibilityLabel={rv.title}>
       <RvPhoto uri={rv.thumbnailUrl} style={{ height: width * 0.7 }} />
-      <View style={{ padding: Spacing.sm, gap: 2 }}>
-        <Text style={[Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
+      <View style={{ padding: detailed ? Spacing.md : Spacing.sm, gap: detailed ? 4 : 2 }}>
+        {detailed ? (
+          <View style={styles.badgeRow}>
+            {rv.rvType ? <Badge text={rvTypeLabel(rv.rvType)} /> : null}
+            {rv.condition ? <Badge text={rv.condition} /> : null}
+            {rv.verified ? <Badge text="Verified" accent /> : null}
+            {marketIntel?.dealRating ? <DealRatingBadge rating={marketIntel.dealRating} /> : null}
+          </View>
+        ) : null}
+        {detailed && marketIntel ? <TrueDomBadge trueDom={marketIntel.trueDom} relistCount={marketIntel.relistCount} /> : null}
+        <Text style={[detailed ? Type.titleMedium : Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}
         </Text>
-        <Text style={[Type.labelLarge, { color: Colors.accent }]}>{formatPrice(rv.priceUsd)}</Text>
-        <Text style={[Type.labelSmall, { color: Colors.textMuted }]} numberOfLines={1}>
-          {rv.dealerState || rv.dealer}
-        </Text>
+        <Text style={[detailed ? Type.titleLarge : Type.labelLarge, { color: Colors.accent }]}>{formatPrice(rv.priceUsd)}</Text>
+        {detailed ? (
+          <>
+            <Text style={[Type.bodySmall, { color: Colors.textMuted }]} numberOfLines={1}>
+              {metaLine(rv)}
+            </Text>
+            <Text style={[Type.bodySmall, { color: Colors.textMuted }]} numberOfLines={1}>
+              {[rv.dealer, formatDistance(rv.distanceMi)].filter(Boolean).join(' · ')}
+            </Text>
+          </>
+        ) : (
+          <Text style={[Type.labelSmall, { color: Colors.textMuted }]} numberOfLines={1}>
+            {rv.dealerState || rv.dealer}
+          </Text>
+        )}
       </View>
     </Pressable>
   );

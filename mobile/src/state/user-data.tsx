@@ -4,7 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { errorMessage } from '@/lib/format';
 import { alertsToCheck, computeAlertCheck, newMatchesMessage } from '@/lib/logic/alerts';
-import { computeSavedPriceUpdate, priceDropMessage, selectRvsForPriceCheck } from '@/lib/logic/price-drop';
+import {
+  computeSavedPriceUpdate,
+  DEFAULT_PRICE_DROP_THRESHOLDS,
+  priceDropMessage,
+  selectRvsForPriceCheck,
+  type PriceDropThresholds,
+} from '@/lib/logic/price-drop';
 import { alertToSearchFilter, type AnalyticsEventType, type DealerInquiryRecord, type SavedRvRecord, type SavedSearchAlertRecord } from '@/lib/models/firestore';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail, RvSearchFilter, RvSummary } from '@/lib/models/rv';
 import { postAlertNotification } from '@/lib/notifications';
@@ -27,7 +33,7 @@ interface UserDataState {
   toggleAlert: (alertId: string, enabled: boolean) => Promise<void>;
   deleteAlert: (alertId: string) => Promise<void>;
   checkAlertsNow: () => Promise<void>;
-  refreshPricesNow: () => Promise<void>;
+  refreshPricesNow: (thresholds?: PriceDropThresholds) => Promise<void>;
   isCheckingAlerts: boolean;
   isCheckingPrices: boolean;
   recordInquiry: (unitId: string, preview: DealerInquiryPreview, receipt: DealerInquiryReceipt, detail: RvDetail | null) => Promise<void>;
@@ -163,32 +169,45 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     [repo, uid, toast],
   );
 
-  const refreshPricesNow = useCallback(async () => {
-    if (!repo || !uid || savedRvs.status !== 'ready' || savedRvs.data.length === 0) {
-      toast('Save RVs first to check live price drops');
-      return;
-    }
-    setCheckingPrices(true);
-    let dropCount = 0;
-    try {
-      for (const saved of selectRvsForPriceCheck(savedRvs.data)) {
-        try {
-          const detail = await mcp.getRv(saved.unitId, true);
-          const update = computeSavedPriceUpdate(saved.savedPriceUsd, detail.priceUsd);
-          if (!update) continue;
-          await repo.updateSavedRvPrice(uid, saved.id, update.lastCheckedPriceUsd, update.hasPriceDrop, detail.images[0] ?? saved.imageUrl);
-          if (update.hasPriceDrop) dropCount++;
-        } catch (e) {
-          if (__DEV__) console.warn('price check failed for', saved.unitId, e);
-        }
+  const refreshPricesNow = useCallback(
+    async (thresholds: PriceDropThresholds = DEFAULT_PRICE_DROP_THRESHOLDS) => {
+      if (!repo || !uid || savedRvs.status !== 'ready' || savedRvs.data.length === 0) {
+        toast('Save RVs first to check live price drops');
+        return;
       }
-      const msg = priceDropMessage(dropCount);
-      toast(msg);
-      if (dropCount > 0) await postAlertNotification('MatchRV Price Drop Alert', msg);
-    } finally {
-      setCheckingPrices(false);
-    }
-  }, [repo, uid, savedRvs, toast]);
+      setCheckingPrices(true);
+      let dropCount = 0;
+      let checkedCount = 0;
+      let failedCount = 0;
+      try {
+        for (const saved of selectRvsForPriceCheck(savedRvs.data)) {
+          try {
+            const detail = await mcp.getRv(saved.unitId, true);
+            const update = computeSavedPriceUpdate(saved.savedPriceUsd, detail.priceUsd, thresholds);
+            checkedCount++;
+            if (!update) continue;
+            await repo.updateSavedRvPrice(
+              uid,
+              saved.id,
+              update.lastCheckedPriceUsd,
+              update.hasPriceDrop,
+              detail.images[0] ?? saved.imageUrl,
+            );
+            if (update.hasPriceDrop) dropCount++;
+          } catch (e) {
+            failedCount++;
+            if (__DEV__) console.warn('price check failed for', saved.unitId, e);
+          }
+        }
+        const msg = priceDropMessage(dropCount, { checkedCount, failedCount });
+        toast(msg);
+        if (dropCount > 0) await postAlertNotification('MatchRV Price Drop Alert', msg);
+      } finally {
+        setCheckingPrices(false);
+      }
+    },
+    [repo, uid, savedRvs, toast],
+  );
 
   const checkAlertsNow = useCallback(async () => {
     if (!repo || !uid || alerts.status !== 'ready' || alerts.data.length === 0) {

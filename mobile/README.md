@@ -19,6 +19,25 @@ It uses Expo SDK 58, Expo Router and TypeScript. It talks to the same MatchRV MC
 **Browse without an account.** Discover, RV detail, Ask AI and tow-fit work while signed out. When you save a favorite, create an alert, or contact a dealer, the app asks you to sign in.
 If Firebase isn't configured at all, the app runs in **browse-only mode** and shows a notice instead of crashing.
 
+## Website (matchrv.com/app)
+
+The same app also runs as a website, so buyers can learn it in a browser before the store launch. Nothing is forked: the web build is this code exported with Expo.
+
+```bash
+EXPO_WEB_BASE_URL=/app npx expo export --platform web --output-dir dist-web
+```
+
+`EXPO_WEB_BASE_URL` sets the sub-path (`/app`); native builds ignore it. The infrastructure repo copies the export into `artifacts/api-server/buyer-app` with `scripts/sync-buyer-app.sh` and serves it at `matchrv.com/app`, where the app's calls to `https://matchrv.com/mcp` are allowed by CORS.
+
+Phones (and any browser window narrower than 900px) get the app exactly as it is. Wider browser windows get a full website layout built from the same screens and components (`src/lib/layout.ts`):
+- A site header (`src/components/site-nav.tsx`) with the logo, Discover, Ask AI, Saved, Inquiries and Sign in, in place of the bottom tabs and screen headers.
+- Pages centered at up to 1240px. Discover shows a 3–5 column grid, or the swipe card beside an "Up next" list, with ← / → keys for pass / save. Filters open as a side panel. The RV page puts photos and specs on the left and price and actions on the right.
+- Alerts and confirms (sign-in prompt, "Send to dealer?") use the browser's dialogs, because React Native's `Alert` does nothing on the web.
+- Without Firebase web config, the website says accounts are coming soon instead of the developer "browse-only" notice. Add the `EXPO_PUBLIC_FIREBASE_*` and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` values (and `matchrv.com` as an authorized domain in Firebase Auth) to turn on saving and dealer inquiries.
+- Local notifications for alerts don't exist on the web.
+
+Native builds never use the website layout, so the phone and tablet apps are unchanged.
+
 ## Project layout
 
 ```

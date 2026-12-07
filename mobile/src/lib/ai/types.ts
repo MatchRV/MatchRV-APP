@@ -36,7 +36,7 @@ export interface AiParsedQuery {
   sort?: string;
 }
 
-export type AskAiSource = 'firebase-ai' | 'local';
+export type AskAiSource = 'server-ai' | 'firebase-ai' | 'local';
 
 export interface AskAiProvider {
   readonly id: AskAiSource;

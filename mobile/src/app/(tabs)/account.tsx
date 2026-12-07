@@ -1,24 +1,26 @@
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignInButton, canSignInWithGoogle } from '@/components/google-sign-in';
 import { Button, Card, Notice, SpecRow } from '@/components/ui';
 import { config } from '@/lib/config';
 import { isDesktopApp } from '@/lib/desktop';
+import { usePageWidth } from '@/lib/layout';
 import { useAuth } from '@/state/auth';
 import { askAiPrimary } from '@/state/services';
 import { Colors, Spacing, Type } from '@/theme';
 
 export default function AccountScreen() {
+  const page = usePageWidth(720);
   const { user, firebaseReady, firebaseError, signOut, initializing } = useAuth();
   const hasGoogleSignIn = canSignInWithGoogle();
   const isExpoGo = Constants.executionEnvironment === 'storeClient';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+      <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         <View style={{ alignItems: 'center', marginVertical: Spacing.xl }}>
           <Image
             source={require('../../../assets/images/icon.png')}
@@ -31,7 +33,11 @@ export default function AccountScreen() {
           </Text>
         </View>
 
-        {!firebaseReady ? (
+        {!firebaseReady && Platform.OS === 'web' ? (
+          <Notice tone="info" title="Accounts are coming soon">
+            You can swipe, search, ask AI and check tow fit right now. Saving RVs and messaging dealers open up when MatchRV accounts launch.
+          </Notice>
+        ) : !firebaseReady ? (
           <Notice tone="warn" title="Browse-only mode">
             {firebaseError
               ? `Firebase failed to start: ${firebaseError}`

@@ -67,6 +67,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
+    // Web build only: serve the app under a sub-path (e.g. EXPO_WEB_BASE_URL=/app for matchrv.com/app).
+    // Native builds ignore it.
+    baseUrl: process.env.EXPO_WEB_BASE_URL || undefined,
   },
   extra: {
     // Non-secret flags for diagnostics; real config is read from EXPO_PUBLIC_* at bundle time.

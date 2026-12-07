@@ -1,5 +1,6 @@
 import { buildCriteriaChips, parseWithFallback, runAgentSearch } from '../ask-ai';
 import { LocalKeywordProvider, parseLocally, parseMoney } from '../local-parser';
+import { ServerAskAiProvider } from '../server-provider';
 import { buildAgentInstruction, parsedQueryToFilter, type AskAiProvider } from '../types';
 
 const filterOf = (prompt: string) => parsedQueryToFilter(parseLocally(prompt));
@@ -134,5 +135,60 @@ describe('provider fallback', () => {
     expect(r.eligibleUnitsCount).toBe(77);
     expect(r.userPrompt).toBe('class c under $50k');
     await expect(runAgentSearch('  ', { primary: null, fallback: local, search })).rejects.toThrow();
+  });
+
+  it('chains server-ai before firebase-ai and falls back cleanly', async () => {
+    const serverOk: AskAiProvider = {
+      id: 'server-ai',
+      label: 'MatchRV AI (Gemini)',
+      isAvailable: () => true,
+      parse: async () => ({ rvTypes: ['class_c'], priceMaxUsd: 60000, agentSummary: 'Server Gemini parsed it.' }),
+    };
+    const r1 = await parseWithFallback('class c under 60k', [serverOk, unavailable], local);
+    expect(r1).toMatchObject({ source: 'server-ai', fallbackReason: null });
+
+    const serverFail: AskAiProvider = { ...serverOk, parse: async () => Promise.reject(new Error('Gemini unavailable')) };
+    const r2 = await parseWithFallback('van', [serverFail, working], local);
+    expect(r2).toMatchObject({ source: 'firebase-ai', fallbackReason: null });
+
+    const r3 = await parseWithFallback('class c', [serverFail, unavailable], local);
+    expect(r3).toMatchObject({ source: 'local', fallbackReason: 'Gemini unavailable' });
+  });
+});
+
+describe('ServerAskAiProvider', () => {
+  it('posts prompt and unwraps { parsed } response', async () => {
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          parsed: { rvTypes: ['travel_trailer'], sleepsMin: 6, agentSummary: 'Found bunkhouse trailers.' },
+          model: 'gemini-2.5-flash',
+        }),
+    })) as unknown as typeof fetch;
+
+    const provider = new ServerAskAiProvider('https://matchrv.com/api/agent/parse-query', fetchMock);
+    expect(provider.isAvailable()).toBe(true);
+    const parsed = await provider.parse('  travel trailer sleeps 6 ');
+    expect(parsed).toMatchObject({ rvTypes: ['travel_trailer'], sleepsMin: 6 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://matchrv.com/api/agent/parse-query',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ prompt: 'travel trailer sleeps 6' }),
+      }),
+    );
+  });
+
+  it('surfaces server error messages and reports unavailable when endpoint is null', async () => {
+    expect(new ServerAskAiProvider(null).isAvailable()).toBe(false);
+    const fetch503 = jest.fn(async () => ({
+      ok: false,
+      status: 503,
+      text: async () => JSON.stringify({ error: 'gemini_unavailable', message: 'Ask AI is temporarily unavailable.' }),
+    })) as unknown as typeof fetch;
+    const provider = new ServerAskAiProvider('https://matchrv.com/api/agent/parse-query', fetch503);
+    await expect(provider.parse('class c')).rejects.toThrow('Ask AI is temporarily unavailable.');
   });
 });
