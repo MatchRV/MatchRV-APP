@@ -160,6 +160,7 @@ export function parseSearchResult(structured: JsonObject, cache: DetailLookup = 
       walkthroughLabel: optNullableString(walkthrough, 'label'),
       listingUrl: optNullableString(obj, 'sleepsSourceUrl') ?? cached?.listingUrl ?? null,
       thumbnailUrl: cached?.images[0] ?? null,
+      images: cached?.images ?? [],
       rvType: cached?.rvType ?? null,
       condition: cached?.condition ?? null,
       year: cached?.year ?? extractYearFromTitle(title),
@@ -192,6 +193,20 @@ export function parseRvDetail(structured: JsonObject, requestedUnitId: string): 
   const boondocking = optObject(unit, 'boondocking');
 
   const images = stringList(optArray(unit, 'images'), (u) => u.startsWith('http'));
+  const rawVideos = [
+    ...stringList(optArray(unit, 'videos'), (u) => u.startsWith('http')),
+    ...stringList(optArray(unit, 'videoUrls'), (u) => u.startsWith('http')),
+  ];
+  const singleVideo = optNullableString(unit, 'videoUrl');
+  if (singleVideo && singleVideo.startsWith('http') && !rawVideos.includes(singleVideo)) {
+    rawVideos.push(singleVideo);
+  }
+  const mileage =
+    extractSpecInt(unit, 'mileage') ??
+    extractSpecInt(unit, 'odometer') ??
+    extractSpecInt(unit, 'odometerMiles') ??
+    optNullableInt(unit, 'mileage') ??
+    optNullableInt(unit, 'odometer');
   const features = stringList(optArray(unit, 'features'));
   const boondockingKnown = stringList(optArray(boondocking, 'knownInputs'));
 
@@ -248,6 +263,8 @@ export function parseRvDetail(structured: JsonObject, requestedUnitId: string): 
     dealerState: optNullableString(dealer, 'state'),
     dealerWebsite: optNullableString(dealer, 'website'),
     images,
+    videoUrls: rawVideos,
+    mileage,
     description: optNullableString(unit, 'description'),
     features,
     listingUrl: optNullableString(availability, 'dealerListingUrl') ?? optNullableString(provenance, 'listingUrl'),

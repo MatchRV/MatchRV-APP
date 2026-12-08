@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { UnitMarketIntel } from '@/components/market-pulse/unit-market-intel';
 import { Badge, RvPhoto } from '@/components/rv-card';
+import { SiteFooter } from '@/components/site-footer';
 import { Button, Card, ChipRow, Loading, Notice, SpecRow } from '@/components/ui';
-import { errorMessage, formatLength, formatPrice, formatWeight } from '@/lib/format';
+import { errorMessage, formatLength, formatMileage, formatPrice, formatWeight } from '@/lib/format';
 import { useContentWidth, useIsWide, usePageWidth } from '@/lib/layout';
 import { rvTypeLabel, type RvDetail, type RvSummary } from '@/lib/models/rv';
 import { useDiscover } from '@/state/discover';
@@ -38,12 +39,24 @@ export default function RvDetailScreen() {
   const galleryWidth = wide ? Math.round((contentWidth - Spacing.xl) * 0.58) : width;
   const discover = useDiscover();
   const { applyDetail } = discover;
-  const { saveRv, isSaved } = useUserData();
+  const { saveRv, removeSavedRv, isSaved } = useUserData();
   const summary = discover.deck.find((d) => d.unitId === unitId);
   const [detail, setDetail] = useState<RvDetail | null>(() => mcp.getCachedDetail(unitId) ?? null);
   const [loading, setLoading] = useState(!detail);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photoState, setPhotoState] = useState<{ unitId: string; index: number }>({ unitId, index: 0 });
+  const photoIdx = photoState.unitId === unitId ? photoState.index : 0;
+  const setPhotoIdx = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      setPhotoState((s) => {
+        const cur = s.unitId === unitId ? s.index : 0;
+        const next = typeof updater === 'function' ? updater(cur) : updater;
+        return { unitId, index: next };
+      });
+    },
+    [unitId],
+  );
 
   const fetchDetail = useCallback(
     // Like Kotlin openRvDetail: force refresh when nothing is cached yet.
@@ -74,6 +87,19 @@ export default function RvDetailScreen() {
     };
   }, [fetchDetail, onLoaded, onFailed]);
 
+  const imageCount = detail?.images.length ?? 0;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || imageCount <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') setPhotoIdx((i) => (i <= 0 ? imageCount - 1 : i - 1));
+      else if (e.key === 'ArrowRight') setPhotoIdx((i) => (i >= imageCount - 1 ? 0 : i + 1));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [imageCount, setPhotoIdx]);
+
   const retry = () => {
     setError(null);
     setLoading(true);
@@ -96,17 +122,97 @@ export default function RvDetailScreen() {
     ['Bunkhouse', detail.bunkhouse], ['Solar', detail.solar], ['Lithium battery', detail.lithiumBattery],
     ['Generator', detail.generator], ['Four-season', detail.fourSeason], ['Outdoor kitchen', detail.outdoorKitchen],
   ];
+  const safePhotoIdx = detail.images.length > 0 ? Math.min(photoIdx, detail.images.length - 1) : 0;
+  const videos = detail.videoUrls ?? [];
 
-  const gallery =
-    detail.images.length > 0 ? (
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={wide} style={wide ? { borderRadius: Radius.lg } : undefined}>
-        {detail.images.map((uri) => (
-          <Image key={uri} source={{ uri }} style={{ width: galleryWidth, height: galleryWidth * 0.68, borderRadius: wide ? Radius.lg : 0 }} contentFit="cover" transition={200} />
-        ))}
-      </ScrollView>
-    ) : (
-      <RvPhoto uri={null} style={{ height: galleryWidth * 0.5, borderRadius: wide ? Radius.lg : 0 }} />
-    );
+  const gallery = (
+    <View>
+      {detail.images.length > 0 ? (
+        <View style={{ position: 'relative', borderRadius: wide ? Radius.lg : 0, overflow: 'hidden' }}>
+          <Image
+            source={{ uri: detail.images[safePhotoIdx] }}
+            style={{ width: galleryWidth, height: galleryWidth * 0.68 }}
+            contentFit="cover"
+            transition={200}
+            accessibilityLabel={`${detail.title} — photo ${safePhotoIdx + 1} of ${detail.images.length}`}
+          />
+          {detail.images.length > 1 ? (
+            <>
+              <View style={detailStyles.counterPill} pointerEvents="none">
+                <Text style={[Type.labelSmall, { color: Colors.text }]}>
+                  {safePhotoIdx + 1} / {detail.images.length}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setPhotoIdx((i) => (i <= 0 ? detail.images.length - 1 : i - 1))}
+                style={[detailStyles.arrow, detailStyles.arrowLeft]}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Previous photo"
+                testID="detail-photo-prev">
+                <Text style={detailStyles.arrowText}>‹</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setPhotoIdx((i) => (i >= detail.images.length - 1 ? 0 : i + 1))}
+                style={[detailStyles.arrow, detailStyles.arrowRight]}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Next photo"
+                testID="detail-photo-next">
+                <Text style={detailStyles.arrowText}>›</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+      ) : (
+        <RvPhoto uri={null} style={{ height: galleryWidth * 0.5, borderRadius: wide ? Radius.lg : 0 }} alt={detail.title} />
+      )}
+
+      {detail.images.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={detailStyles.thumbStrip}>
+          {detail.images.map((uri, idx) => {
+            const active = idx === safePhotoIdx;
+            return (
+              <Pressable
+                key={`${uri}-${idx}`}
+                onPress={() => setPhotoIdx(idx)}
+                style={[detailStyles.thumbWrap, active && detailStyles.thumbActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`View photo ${idx + 1} of ${detail.images.length}`}>
+                <Image source={{ uri }} style={detailStyles.thumbImg} contentFit="cover" />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {videos.length > 0 || detail.walkthroughUrl ? (
+        <View style={detailStyles.videoBar}>
+          {videos.map((vUrl, idx) => (
+            <Button
+              key={vUrl}
+              title={videos.length > 1 ? `▶ Watch Dealer Video ${idx + 1}` : '▶ Watch Dealer Video'}
+              variant="outline"
+              compact
+              onPress={() => void Linking.openURL(vUrl)}
+            />
+          ))}
+          {detail.walkthroughUrl ? (
+            <Button
+              title={`▶ Watch Model Walkthrough (${detail.walkthroughLabel ?? 'YouTube'})`}
+              variant="outline"
+              compact
+              onPress={() => void Linking.openURL(detail.walkthroughUrl!)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
   const summaryBlock = (
     <>
       {error ? <Notice tone="warn">{error}</Notice> : null}
@@ -117,7 +223,7 @@ export default function RvDetailScreen() {
         {detail.stockNumber ? <Badge text={`Stock #${detail.stockNumber}`} /> : null}
         {detail.vin ? <Badge text={`VIN …${detail.vin.slice(-8)}`} /> : null}
       </ChipRow>
-      <Text style={[Type.headlineLarge, { color: Colors.text, marginTop: Spacing.sm }]}>{detail.title}</Text>
+      <Text style={[Type.headlineLarge, { color: Colors.text, marginTop: Spacing.sm }]} accessibilityRole="header">{detail.title}</Text>
       <Text style={[Type.displayMedium, { color: Colors.accent }]}>{formatPrice(detail.priceUsd)}</Text>
       {detail.priceNote ? <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>Last listed price · {detail.priceNote}</Text> : null}
       {detail.msrpUsd ? <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>MSRP {formatPrice(detail.msrpUsd)}</Text> : null}
@@ -127,11 +233,14 @@ export default function RvDetailScreen() {
           title={saved ? '♥ Saved' : '♡ Save'}
           variant={saved ? 'outline' : 'primary'}
           loading={saving}
-          disabled={saved}
           style={{ flex: 1 }}
           onPress={async () => {
             setSaving(true);
-            await saveRv(summary ?? summaryFromDetail(detail), { detail });
+            if (saved) {
+              await removeSavedRv(detail.unitId);
+            } else {
+              await saveRv(summary ?? summaryFromDetail(detail), { detail });
+            }
             setSaving(false);
           }}
           testID="detail-save"
@@ -152,8 +261,11 @@ export default function RvDetailScreen() {
       <UnitMarketIntel detail={detail} />
 
       <Card style={{ marginTop: Spacing.lg }}>
-        <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>Verified Specifications</Text>
+        <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]} accessibilityRole="header">Verified Specifications</Text>
+        <SpecRow label="RV Type" value={detail.rvType ? rvTypeLabel(detail.rvType) : null} />
         <SpecRow label="Year / Make / Model" value={[detail.year, detail.make, detail.model, detail.trim].filter(Boolean).join(' ')} />
+        <SpecRow label="Condition" value={detail.condition} />
+        <SpecRow label="Mileage" value={formatMileage(detail.mileage)} />
         <SpecRow label="Floorplan" value={detail.floorplanCode} />
         <SpecRow label="Length" value={formatLength(detail.lengthFt)} />
         <SpecRow label="Sleeps" value={detail.sleeps != null ? String(detail.sleeps) : null} />
@@ -217,7 +329,7 @@ export default function RvDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: detail.year ? `${detail.year} ${detail.make ?? ''}`.trim() : 'RV Details' }} />
-      <ScrollView contentContainerStyle={[{ paddingBottom: Spacing.xxl }, page]}>
+      <ScrollView contentContainerStyle={[{ paddingBottom: Spacing.lg }, page]}>
         {wide ? (
           // Wide website: photos and specs on the left, price and actions on the right.
           <View style={{ padding: Spacing.lg }}>
@@ -245,7 +357,51 @@ export default function RvDetailScreen() {
             </View>
           </>
         )}
+        <SiteFooter />
       </ScrollView>
     </>
   );
 }
+
+const detailStyles = StyleSheet.create({
+  counterPill: {
+    position: 'absolute',
+    top: Spacing.md,
+    right: Spacing.md,
+    backgroundColor: 'rgba(4,11,18,0.74)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  arrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -22,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(4,11,18,0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowLeft: { left: Spacing.sm },
+  arrowRight: { right: Spacing.sm },
+  arrowText: { color: Colors.text, fontSize: 28, lineHeight: 30, fontWeight: '600', marginTop: -2 },
+  thumbStrip: { gap: Spacing.xs, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
+  thumbWrap: {
+    width: 72,
+    height: 52,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    opacity: 0.7,
+  },
+  thumbActive: { borderColor: Colors.accent, opacity: 1 },
+  thumbImg: { width: '100%', height: '100%' },
+  videoBar: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.xs },
+});

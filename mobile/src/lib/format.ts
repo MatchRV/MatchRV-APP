@@ -25,6 +25,11 @@ export function formatDistance(miles: number | null | undefined): string | null 
   return `${integer.format(Math.round(miles))} mi`;
 }
 
+export function formatMileage(miles: number | null | undefined): string | null {
+  if (miles == null || miles < 0) return null;
+  return `${integer.format(Math.round(miles))} miles`;
+}
+
 export function formatCount(n: number): string {
   return integer.format(n);
 }

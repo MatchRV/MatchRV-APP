@@ -26,6 +26,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: Fonts.body },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Discover', tabBarIcon: icon('◈') }} />
+      <Tabs.Screen name="gallery" options={{ title: 'Gallery', tabBarIcon: icon('⊞') }} />
       <Tabs.Screen name="pulse" options={{ title: 'Pulse', tabBarIcon: icon('◔') }} />
       <Tabs.Screen name="ask" options={{ title: 'Ask AI', tabBarIcon: icon('✦') }} />
       <Tabs.Screen name="saved" options={{ title: 'Saved', tabBarIcon: icon('♥') }} />

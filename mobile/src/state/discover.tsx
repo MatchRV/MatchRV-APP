@@ -43,6 +43,7 @@ export function applyDetailToSummary(item: RvSummary, detail: RvDetail): RvSumma
   return {
     ...item,
     thumbnailUrl: detail.images[0] ?? item.thumbnailUrl,
+    images: detail.images.length > 0 ? detail.images : (item.images ?? []),
     rvType: detail.rvType ?? item.rvType,
     condition: detail.condition ?? item.condition,
     year: detail.year ?? item.year,

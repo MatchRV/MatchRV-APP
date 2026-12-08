@@ -1,17 +1,18 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FilterSheet } from '@/components/filter-sheet';
 import { RvGridItem, RvListRow } from '@/components/rv-card';
+import { SiteFooter } from '@/components/site-footer';
 import { SwipeDeck, type SwipeDirection } from '@/components/swipe-deck';
 import { Button, Centered, Chip, Loading, Notice } from '@/components/ui';
 import { formatCount } from '@/lib/format';
 import { useContentWidth, useIsWide, usePageWidth } from '@/lib/layout';
+import { applyQuickSearch } from '@/lib/logic/quick-search';
 import { openRv as openRvRoute } from '@/lib/nav';
 import { activeFilterCount, filterSummaryLabel, type RvSummary } from '@/lib/models/rv';
-import { useAuth } from '@/state/auth';
 import { useDiscover } from '@/state/discover';
 import { useUserData } from '@/state/user-data';
 import { Colors, Radius, Spacing, Type } from '@/theme';
@@ -20,9 +21,9 @@ const openRv = (rv: Pick<RvSummary, 'unitId'>) => openRvRoute(rv.unitId);
 
 export default function DiscoverScreen() {
   const d = useDiscover();
-  const { user } = useAuth();
-  const { saveRv, saveAlert, track } = useUserData();
+  const { isSaved, saveRv, removeSavedRv, saveAlert, track } = useUserData();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchText, setSearchText] = useState(d.filter.query || d.filter.location);
   const wide = useIsWide();
   const page = usePageWidth();
   const contentWidth = useContentWidth();
@@ -31,10 +32,18 @@ export default function DiscoverScreen() {
   const gridItemWidth = (contentWidth - Spacing.md * (gridColumns - 1)) / gridColumns;
   const filterCount = activeFilterCount(d.filter);
 
+  const submitSearch = () => {
+    d.applyFilter(applyQuickSearch(d.filter, searchText));
+  };
+
+  const clearSearch = () => {
+    setSearchText('');
+    d.applyFilter({ ...d.filter, query: '', location: '', radiusMiles: null });
+  };
+
   const onSwipe = (rv: RvSummary, dir: SwipeDirection) => {
     if (dir === 'right') {
-      // Not signed in: keep the card recoverable via Undo while the sign-in prompt shows.
-      d.removeCard(rv, !user);
+      d.removeCard(rv, false);
       void saveRv(rv, { fromSwipe: true });
     } else {
       d.removeCard(rv, true);
@@ -63,13 +72,39 @@ export default function DiscoverScreen() {
       <View style={[{ flex: 1 }, page]}>
         <View style={[styles.header, wide && styles.headerWide]}>
           {wide ? (
-            <Text style={[Type.headlineLarge, { color: Colors.text }]}>Discover RVs</Text>
+            <Text style={[Type.headlineLarge, { color: Colors.text }]} accessibilityRole="header">
+              Discover RVs
+            </Text>
           ) : (
             <Image source={require('../../../assets/images/logo-transparent.png')} style={styles.logo} contentFit="contain" accessibilityLabel="MatchRV" />
           )}
           <View style={{ flex: 1 }} />
           <Chip label="Swipe" selected={d.browseMode === 'swipe'} onPress={() => d.setBrowseMode('swipe')} />
           <Chip label="Grid" selected={d.browseMode === 'grid'} onPress={() => d.setBrowseMode('grid')} />
+        </View>
+
+        <View style={styles.searchBarRow}>
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            onSubmitEditing={submitSearch}
+            returnKeyType="search"
+            placeholder="Search RVs by name, make, or city/ZIP…"
+            placeholderTextColor={Colors.textMuted}
+            style={styles.searchInput}
+            accessibilityLabel="Search RVs by name or location"
+            testID="home-search-input"
+          />
+          {searchText.length > 0 ? (
+            <Pressable
+              onPress={clearSearch}
+              style={styles.clearSearchBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search">
+              <Text style={[Type.labelMedium, { color: Colors.textMuted }]}>✕</Text>
+            </Pressable>
+          ) : null}
+          <Button title="Search" compact onPress={submitSearch} testID="home-search-submit" />
         </View>
 
         <View style={styles.subHeader}>
@@ -144,9 +179,21 @@ export default function DiscoverScreen() {
             numColumns={gridColumns}
             columnWrapperStyle={{ gap: Spacing.md }}
             contentContainerStyle={{ padding: Spacing.lg, gap: Spacing.md }}
-            renderItem={({ item }) => <RvGridItem rv={item} width={gridItemWidth} detailed={wide} onPress={() => openRv(item)} />}
+            renderItem={({ item }) => (
+              <RvGridItem
+                rv={item}
+                width={gridItemWidth}
+                detailed={wide}
+                saved={isSaved(item.unitId)}
+                onToggleSave={() => (isSaved(item.unitId) ? void removeSavedRv(item.unitId) : void saveRv(item))}
+                onPress={() => openRv(item)}
+              />
+            )}
             ListFooterComponent={
-              <Button title={d.isPrefetching ? 'Loading more dealer units…' : 'Load More Matching RVs'} variant="outline" loading={d.isPrefetching} onPress={d.loadMore} />
+              <View style={{ marginTop: Spacing.md }}>
+                <Button title={d.isPrefetching ? 'Loading more dealer units…' : 'Load More Matching RVs'} variant="outline" loading={d.isPrefetching} onPress={d.loadMore} />
+                <SiteFooter />
+              </View>
             }
           />
         )}
@@ -172,7 +219,26 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   headerWide: { paddingTop: Spacing.lg },
   logo: { width: 130, height: 38 },
-  subHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, gap: Spacing.md },
+  searchBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: Colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 9,
+    color: Colors.text,
+    ...Type.bodyMedium,
+  },
+  clearSearchBtn: { paddingHorizontal: 6, paddingVertical: 6 },
+  subHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingVertical: 6, gap: Spacing.md },
   filterBtn: { borderWidth: 1, borderColor: Colors.accent, borderRadius: Radius.md, paddingHorizontal: Spacing.md, paddingVertical: 8 },
   actions: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md, alignItems: 'center' },
   // Wide browser window: the card keeps a card-like size, with an "Up next" panel beside it.

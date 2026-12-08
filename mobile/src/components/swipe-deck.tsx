@@ -1,6 +1,6 @@
 // Swipe deck: pan right = save/like, pan left = pass. gesture-handler v3 hooks + Reanimated 4.
 import { useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -65,21 +65,18 @@ function TopCard({ rv, onSwiped, onOpen }: { rv: RvSummary; onSwiped: (dir: Swip
   const likeStyle = useAnimatedStyle(() => ({ opacity: interpolate(tx.value, [0, threshold], [0, 1], Extrapolation.CLAMP) }));
   const passStyle = useAnimatedStyle(() => ({ opacity: interpolate(tx.value, [-threshold, 0], [1, 0], Extrapolation.CLAMP) }));
 
+  const handleOpen = () => {
+    if (didDrag.current) {
+      didDrag.current = false;
+      return;
+    }
+    onOpen();
+  };
+
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[StyleSheet.absoluteFill, cardStyle]} testID="swipe-top-card">
-        <Pressable
-          style={{ flex: 1 }}
-          onPress={() => {
-            if (didDrag.current) {
-              didDrag.current = false;
-              return;
-            }
-            onOpen();
-          }}
-          accessibilityRole="button" accessibilityLabel={`${rv.title}. Swipe right to save, left to pass. Tap for details.`}>
-          <SwipeCardContent rv={rv} />
-        </Pressable>
+        <SwipeCardContent rv={rv} onOpen={handleOpen} interactive />
         <Animated.View style={[styles.stamp, styles.likeStamp, likeStyle]} pointerEvents="none">
           <Text style={[Type.headlineMedium, { color: Brand.saveGreen }]}>SAVE</Text>
         </Animated.View>
@@ -106,7 +103,7 @@ export function SwipeDeck({
     <View style={styles.deck}>
       {next ? (
         <View style={[StyleSheet.absoluteFill, styles.behind]} pointerEvents="none">
-          <SwipeCardContent rv={next} />
+          <SwipeCardContent rv={next} interactive={false} />
         </View>
       ) : null}
       {top ? <TopCard key={top.unitId} rv={top} onSwiped={(dir) => onSwipe(top, dir)} onOpen={() => onOpen(top)} /> : null}

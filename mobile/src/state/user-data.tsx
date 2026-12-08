@@ -14,6 +14,7 @@ import {
 import { alertToSearchFilter, type AnalyticsEventType, type DealerInquiryRecord, type SavedRvRecord, type SavedSearchAlertRecord } from '@/lib/models/firestore';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail, RvSearchFilter, RvSummary } from '@/lib/models/rv';
 import { postAlertNotification } from '@/lib/notifications';
+import { buildLocalSavedRecord, loadLocalSavedRvs, persistLocalSavedRvs } from '@/lib/storage/local-saved';
 
 import { useAuth } from './auth';
 import { getRepository, mcp } from './services';
@@ -62,10 +63,14 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
   // State is keyed by uid so signing out/in never shows another user's data and no
   // synchronous reset is needed inside the subscription effect.
   const [savedState, setSavedRvs] = useState<Keyed<SavedRvRecord[]>>(NONE);
+  const [localSaved, setLocalSaved] = useState<SavedRvRecord[]>(() => loadLocalSavedRvs());
   const [alertState, setAlerts] = useState<Keyed<SavedSearchAlertRecord[]>>(NONE);
   const [inquiryState, setInquiries] = useState<Keyed<DealerInquiryRecord[]>>(NONE);
   const active = !!repo && !!uid;
-  const savedRvs = forUser(savedState, uid, active);
+  const savedRvs = useMemo<Loadable<SavedRvRecord[]>>(
+    () => (active ? forUser(savedState, uid, active) : { status: 'ready', data: localSaved }),
+    [active, savedState, uid, localSaved],
+  );
   const alerts = forUser(alertState, uid, active);
   const inquiries = forUser(inquiryState, uid, active);
   const [isCheckingAlerts, setCheckingAlerts] = useState(false);
@@ -99,26 +104,45 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
 
   const saveRv = useCallback<UserDataState['saveRv']>(
     async (rv, opts) => {
-      const signedIn = requireSignIn('Saving RVs');
-      if (!signedIn || !repo) return false;
+      const detail = opts?.detail ?? mcp.getCachedDetail(rv.unitId);
+      if (!repo || !uid) {
+        setLocalSaved((prev) => {
+          if (prev.some((s) => s.unitId === rv.unitId)) return prev;
+          const next = [buildLocalSavedRecord(rv, detail), ...prev];
+          persistLocalSavedRvs(next);
+          return next;
+        });
+        toast(`Saved ${rv.title.slice(0, 36)}`);
+        return true;
+      }
       try {
-        await repo.saveRv(signedIn, rv, opts?.detail ?? mcp.getCachedDetail(rv.unitId));
+        await repo.saveRv(uid, rv, detail);
         toast(`Saved ${rv.title.slice(0, 36)}`);
         const extra = { unitId: rv.unitId, rvType: rv.rvType, priceUsd: rv.priceUsd };
-        if (opts?.fromSwipe) void repo.trackAnalyticsEvent(signedIn, 'swipe_right', extra);
-        void repo.trackAnalyticsEvent(signedIn, 'save', extra);
+        if (opts?.fromSwipe) void repo.trackAnalyticsEvent(uid, 'swipe_right', extra);
+        void repo.trackAnalyticsEvent(uid, 'save', extra);
         return true;
       } catch (e) {
         toast(errorMessage(e, 'Failed to save RV'));
         return false;
       }
     },
-    [repo, requireSignIn, toast],
+    [repo, uid, toast],
   );
 
   const removeSavedRv = useCallback(
     async (savedId: string) => {
-      if (!repo || !uid) return;
+      if (!repo || !uid) {
+        const target = localSaved.find((s) => s.id === savedId || s.unitId === savedId);
+        setLocalSaved((prev) => {
+          const next = prev.filter((s) => s.id !== savedId && s.unitId !== savedId);
+          persistLocalSavedRvs(next);
+          return next;
+        });
+        if (target) setCompareIds((ids) => ids.filter((id) => id !== target.unitId));
+        toast('Removed from Saved RVs');
+        return;
+      }
       try {
         await repo.removeSavedRv(uid, savedId);
         setCompareIds((ids) => ids.filter((id) => savedRvs.data.find((s) => s.id === savedId)?.unitId !== id));
@@ -127,7 +151,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
         toast('Could not remove RV');
       }
     },
-    [repo, uid, toast, savedRvs.data],
+    [repo, uid, toast, savedRvs.data, localSaved],
   );
 
   const saveAlert = useCallback(
@@ -171,7 +195,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
 
   const refreshPricesNow = useCallback(
     async (thresholds: PriceDropThresholds = DEFAULT_PRICE_DROP_THRESHOLDS) => {
-      if (!repo || !uid || savedRvs.status !== 'ready' || savedRvs.data.length === 0) {
+      if (savedRvs.status !== 'ready' || savedRvs.data.length === 0) {
         toast('Save RVs first to check live price drops');
         return;
       }
@@ -186,13 +210,30 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
             const update = computeSavedPriceUpdate(saved.savedPriceUsd, detail.priceUsd, thresholds);
             checkedCount++;
             if (!update) continue;
-            await repo.updateSavedRvPrice(
-              uid,
-              saved.id,
-              update.lastCheckedPriceUsd,
-              update.hasPriceDrop,
-              detail.images[0] ?? saved.imageUrl,
-            );
+            if (repo && uid) {
+              await repo.updateSavedRvPrice(
+                uid,
+                saved.id,
+                update.lastCheckedPriceUsd,
+                update.hasPriceDrop,
+                detail.images[0] ?? saved.imageUrl,
+              );
+            } else {
+              setLocalSaved((prev) => {
+                const next = prev.map((item) =>
+                  item.id === saved.id
+                    ? {
+                        ...item,
+                        lastCheckedPriceUsd: update.lastCheckedPriceUsd,
+                        hasPriceDrop: update.hasPriceDrop,
+                        imageUrl: detail.images[0] ?? item.imageUrl,
+                      }
+                    : item,
+                );
+                persistLocalSavedRvs(next);
+                return next;
+              });
+            }
             if (update.hasPriceDrop) dropCount++;
           } catch (e) {
             failedCount++;

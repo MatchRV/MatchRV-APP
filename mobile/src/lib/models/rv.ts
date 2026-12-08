@@ -138,6 +138,7 @@ export function activeFilterCount(f: RvSearchFilter): number {
   if (f.desiredFeatures.length > 0) count++;
   if (!isBlank(f.fuelType)) count++;
   if (!isBlank(f.make)) count++;
+  if (!isBlank(f.query)) count++;
   if (f.sort !== 'best_match') count++;
   return count;
 }
@@ -148,9 +149,10 @@ function formatCompactCurrency(amount: number): string {
 
 export function filterSummaryLabel(f: RvSearchFilter): string {
   const parts: string[] = [];
+  if (!isBlank(f.query)) parts.push(`"${f.query.trim()}"`);
   if (f.rvTypes.length > 0) parts.push(f.rvTypes.map(rvTypeLabel).join('/'));
   else if (!isBlank(f.make)) parts.push(f.make.trim());
-  else parts.push('All RVs');
+  else if (isBlank(f.query)) parts.push('All RVs');
   if (f.priceMaxUsd != null) parts.push(`under $${formatCompactCurrency(f.priceMaxUsd)}`);
   else if (f.priceMinUsd != null) parts.push(`from $${formatCompactCurrency(f.priceMinUsd)}`);
   if (!isBlank(f.location)) {
@@ -181,6 +183,7 @@ export interface RvSummary {
   walkthroughLabel: string | null;
   listingUrl: string | null;
   thumbnailUrl: string | null;
+  images?: string[];
   rvType: string | null;
   condition: string | null;
   year: number | null;
@@ -225,6 +228,8 @@ export interface RvDetail {
   dealerState: string | null;
   dealerWebsite: string | null;
   images: string[];
+  videoUrls?: string[];
+  mileage?: number | null;
   description: string | null;
   features: string[];
   listingUrl: string | null;

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RvListRow } from '@/components/rv-card';
 import { SignInGate } from '@/components/sign-in-gate';
+import { SiteFooter } from '@/components/site-footer';
 import { Button, Card, Chip, Field, Loading, Notice } from '@/components/ui';
 import { formatPrice } from '@/lib/format';
 import { DEFAULT_PRICE_DROP_THRESHOLDS } from '@/lib/logic/price-drop';
@@ -65,13 +66,6 @@ export default function SavedScreen() {
   };
 
   if (initializing) return <Loading />;
-  if (!user) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
-        <SignInGate feature="Saved RVs & alerts" />
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
@@ -82,6 +76,11 @@ export default function SavedScreen() {
       <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
         {tab === 'rvs' ? (
           <>
+            {!user ? (
+              <Notice title="Saved on this device">
+                Your bookmarked RVs are stored in this browser so you can favorite and compare without an account.
+              </Notice>
+            ) : null}
             <View style={styles.row}>
               <Button
                 title={ud.isCheckingPrices ? 'Checking…' : 'Check Drops'}
@@ -150,6 +149,8 @@ export default function SavedScreen() {
               );
             })}
           </>
+        ) : !user ? (
+          <SignInGate feature="Saved search alerts" />
         ) : (
           <>
             <NotificationToggle />
@@ -198,6 +199,7 @@ export default function SavedScreen() {
             ))}
           </>
         )}
+        <SiteFooter />
       </ScrollView>
     </SafeAreaView>
   );
