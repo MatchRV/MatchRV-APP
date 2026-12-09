@@ -38,19 +38,15 @@ async function registerAlertOnServer(alert: {
   const host = window.location.hostname;
   if (host !== 'matchrv.com' && host !== 'www.matchrv.com') return false;
   try {
-    const res = await fetch('/api/leads', {
+    const res = await fetch('/api/arrival-alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        leadSource: 'rv_arrival_alert',
-        contactEmail: alert.email,
-        contactPhone: alert.phone || null,
-        message: `RV Arrival Alert: ${alert.query}${alert.location ? ` near ${alert.location}` : ''}${alert.maxPriceUsd ? ` under $${alert.maxPriceUsd.toLocaleString()}` : ''}`,
-        listingSnapshot: {
-          requestedModel: alert.query,
-          location: alert.location || null,
-          maxPriceUsd: alert.maxPriceUsd,
-        },
+        query: alert.query,
+        email: alert.email,
+        location: alert.location || null,
+        maxPriceUsd: alert.maxPriceUsd,
+        phone: alert.phone || null,
       }),
     });
     return res.ok;
