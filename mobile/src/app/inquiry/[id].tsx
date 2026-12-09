@@ -10,6 +10,7 @@ import { showAlert } from '@/lib/dialog';
 import { errorMessage, formatPrice } from '@/lib/format';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail } from '@/lib/models/rv';
 import { usePageWidth } from '@/lib/layout';
+import { trackWeb } from '@/lib/web-analytics';
 import { useAuth } from '@/state/auth';
 import { mcp } from '@/state/services';
 import { useToast } from '@/state/toast';
@@ -72,6 +73,7 @@ export default function InquiryScreen() {
 
   const send = async (preview: DealerInquiryPreview) => {
     setFlow({ kind: 'sending', preview });
+    if (!dryRun) trackWeb({ event: 'website_cta_click', cta: 'contact_dealer_send', listingId: unitId });
     try {
       const receipt = await mcp.sendDealerInquiry(preview.confirmationToken, dryRun);
       if (user) {

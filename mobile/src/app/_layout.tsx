@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SiteNav } from '@/components/site-nav';
 import { useIsWide } from '@/lib/layout';
 import { configureNotificationHandler } from '@/lib/notifications';
+import { cleanAppPath, trackWeb } from '@/lib/web-analytics';
 import { AuthProvider } from '@/state/auth';
 import { DiscoverProvider } from '@/state/discover';
 import { ToastProvider } from '@/state/toast';
@@ -34,10 +35,17 @@ const navTheme = {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FontAssets);
   const wide = useIsWide();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
+
+  // Website only: one anonymous page view per route (ids removed from the path).
+  const appPath = cleanAppPath(pathname ?? '/');
+  useEffect(() => {
+    trackWeb({ event: 'website_page_view', path: appPath });
+  }, [appPath]);
 
   if (!fontsLoaded && !fontError) return null;
 

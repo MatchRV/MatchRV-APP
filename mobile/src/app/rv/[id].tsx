@@ -9,6 +9,7 @@ import { Button, Card, ChipRow, Loading, Notice, SpecRow } from '@/components/ui
 import { errorMessage, formatLength, formatPrice, formatWeight } from '@/lib/format';
 import { useContentWidth, useIsWide, usePageWidth } from '@/lib/layout';
 import { rvTypeLabel, type RvDetail, type RvSummary } from '@/lib/models/rv';
+import { trackWeb } from '@/lib/web-analytics';
 import { useDiscover } from '@/state/discover';
 import { mcp } from '@/state/services';
 import { useUserData } from '@/state/user-data';
@@ -44,6 +45,11 @@ export default function RvDetailScreen() {
   const [loading, setLoading] = useState(!detail);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Website funnel: a visitor opened this RV's full details.
+  useEffect(() => {
+    if (unitId) trackWeb({ event: 'website_listing_view', listingId: unitId });
+  }, [unitId]);
 
   const fetchDetail = useCallback(
     // Like Kotlin openRvDetail: force refresh when nothing is cached yet.
@@ -138,7 +144,10 @@ export default function RvDetailScreen() {
         />
         <Button title="Tow-Fit Check" variant="outline" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/tow-fit/[id]', params: { id: unitId } })} />
       </View>
-      <Button title="Contact Dealer" onPress={() => router.push({ pathname: '/inquiry/[id]', params: { id: unitId } })} testID="detail-inquiry" />
+      <Button title="Contact Dealer" onPress={() => {
+          trackWeb({ event: 'website_cta_click', cta: 'contact_dealer', listingId: unitId });
+          router.push({ pathname: '/inquiry/[id]', params: { id: unitId } });
+        }} testID="detail-inquiry" />
 
       {detail.availabilityGuidance ? (
         <View style={{ marginTop: Spacing.lg }}>

@@ -10,6 +10,7 @@ import { Button, Centered, Chip, Loading, Notice } from '@/components/ui';
 import { formatCount } from '@/lib/format';
 import { useContentWidth, useIsWide, usePageWidth } from '@/lib/layout';
 import { openRv as openRvRoute } from '@/lib/nav';
+import { trackWeb } from '@/lib/web-analytics';
 import { activeFilterCount, filterSummaryLabel, type RvSummary } from '@/lib/models/rv';
 import { useAuth } from '@/state/auth';
 import { useDiscover } from '@/state/discover';
@@ -33,6 +34,7 @@ export default function DiscoverScreen() {
 
   const onSwipe = (rv: RvSummary, dir: SwipeDirection) => {
     if (dir === 'right') {
+      trackWeb({ event: 'website_inventory_attention', listingId: rv.unitId, action: 'like' });
       // Not signed in: keep the card recoverable via Undo while the sign-in prompt shows.
       d.removeCard(rv, !user);
       void saveRv(rv, { fromSwipe: true });
@@ -43,6 +45,12 @@ export default function DiscoverScreen() {
   };
 
   const top = d.deck[0];
+
+  // Website funnel: the card a visitor actually sees at the top of the swipe deck.
+  const topId = d.browseMode === 'swipe' ? top?.unitId : undefined;
+  useEffect(() => {
+    if (topId) trackWeb({ event: 'website_card_viewed', listingId: topId, surface: 'swipe' });
+  }, [topId]);
 
   // Website: arrow keys swipe the top card (→ save, ← pass), like the Save/Pass buttons.
   const browseMode = d.browseMode;
