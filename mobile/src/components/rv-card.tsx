@@ -16,7 +16,9 @@ export interface RvCardMarketIntel {
 /** `alt` describes the photo for screen readers and search; `priority` loads the first visible photo first (web: fetchpriority). */
 export function RvPhoto({ uri, style, alt, priority }: { uri: string | null | undefined; style?: object; alt?: string; priority?: 'high' | 'normal' | 'low' }) {
   return uri ? (
-    <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri} alt={alt ?? ''} priority={priority ?? 'normal'} />
+    <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri}
+      // expo-image 58 on web reads only accessibilityLabel for the <img alt> of a loaded image (not `alt`).
+      accessibilityLabel={alt ?? ''} priority={priority ?? 'normal'} loading={priority === 'high' ? 'eager' : 'lazy'} />
   ) : (
     <View style={[styles.photo, styles.photoPlaceholder, style]}>
       <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: '70%', maxWidth: 120, aspectRatio: 931 / 284, opacity: 0.35 }} contentFit="contain" />
