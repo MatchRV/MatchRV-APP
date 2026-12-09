@@ -78,7 +78,7 @@ function TopCard({ rv, onSwiped, onOpen }: { rv: RvSummary; onSwiped: (dir: Swip
             onOpen();
           }}
           accessibilityRole="button" accessibilityLabel={`${rv.title}. Swipe right to save, left to pass. Tap for details.`}>
-          <SwipeCardContent rv={rv} />
+          <SwipeCardContent rv={rv} priority="high" />
         </Pressable>
         <Animated.View style={[styles.stamp, styles.likeStamp, likeStyle]} pointerEvents="none">
           <Text style={[Type.headlineMedium, { color: Brand.saveGreen }]}>SAVE</Text>

@@ -13,9 +13,10 @@ export interface RvCardMarketIntel {
   relistCount?: number;
 }
 
-export function RvPhoto({ uri, style }: { uri: string | null | undefined; style?: object }) {
+/** `alt` describes the photo for screen readers and search; `priority` loads the first visible photo first (web: fetchpriority). */
+export function RvPhoto({ uri, style, alt, priority }: { uri: string | null | undefined; style?: object; alt?: string; priority?: 'high' | 'normal' | 'low' }) {
   return uri ? (
-    <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri} />
+    <Image source={{ uri }} style={[styles.photo, style]} contentFit="cover" transition={200} recyclingKey={uri} alt={alt ?? ''} priority={priority ?? 'normal'} />
   ) : (
     <View style={[styles.photo, styles.photoPlaceholder, style]}>
       <Image source={require('../../assets/images/logo-transparent.png')} style={{ width: '70%', maxWidth: 120, aspectRatio: 931 / 284, opacity: 0.35 }} contentFit="contain" />
@@ -30,10 +31,10 @@ function metaLine(rv: RvSummary): string {
 }
 
 /** Full-height card for the swipe deck. */
-export function SwipeCardContent({ rv, marketIntel }: { rv: RvSummary; marketIntel?: RvCardMarketIntel | null }) {
+export function SwipeCardContent({ rv, marketIntel, priority }: { rv: RvSummary; marketIntel?: RvCardMarketIntel | null; priority?: 'high' | 'normal' }) {
   return (
     <View style={styles.swipeCard}>
-      <RvPhoto uri={rv.thumbnailUrl} style={{ flex: 1 }} />
+      <RvPhoto uri={rv.thumbnailUrl} style={{ flex: 1 }} alt={`Photo of ${rv.title}`} priority={priority} />
       <View style={styles.swipeBody}>
         <View style={styles.badgeRow}>
           {rv.rvType ? <Badge text={rvTypeLabel(rv.rvType)} /> : null}
@@ -73,7 +74,7 @@ export function RvGridItem({
 }) {
   return (
     <Pressable onPress={onPress} style={[styles.gridItem, { width }]} accessibilityRole="button" accessibilityLabel={rv.title}>
-      <RvPhoto uri={rv.thumbnailUrl} style={{ height: width * 0.7 }} />
+      <RvPhoto uri={rv.thumbnailUrl} style={{ height: width * 0.7 }} alt={`Photo of ${rv.title}`} />
       <View style={{ padding: detailed ? Spacing.md : Spacing.sm, gap: detailed ? 4 : 2 }}>
         {detailed ? (
           <View style={styles.badgeRow}>
@@ -110,7 +111,7 @@ export function RvGridItem({
 export function RvListRow({ rv, onPress, right }: { rv: Pick<RvSummary, 'title' | 'priceUsd' | 'thumbnailUrl' | 'dealer'>; onPress: () => void; right?: React.ReactNode }) {
   return (
     <Pressable onPress={onPress} style={styles.listRow} accessibilityRole="button">
-      <RvPhoto uri={rv.thumbnailUrl} style={{ width: 84, height: 64, borderRadius: Radius.sm }} />
+      <RvPhoto uri={rv.thumbnailUrl} style={{ width: 84, height: 64, borderRadius: Radius.sm }} alt={`Photo of ${rv.title}`} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[Type.titleSmall, { color: Colors.text }]} numberOfLines={2}>
           {rv.title}

@@ -100,8 +100,8 @@ export default function RvDetailScreen() {
   const gallery =
     detail.images.length > 0 ? (
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={wide} style={wide ? { borderRadius: Radius.lg } : undefined}>
-        {detail.images.map((uri) => (
-          <Image key={uri} source={{ uri }} style={{ width: galleryWidth, height: galleryWidth * 0.68, borderRadius: wide ? Radius.lg : 0 }} contentFit="cover" transition={200} />
+        {detail.images.map((uri, i) => (
+          <Image key={uri} source={{ uri }} style={{ width: galleryWidth, height: galleryWidth * 0.68, borderRadius: wide ? Radius.lg : 0 }} contentFit="cover" transition={200} alt={`${detail.title}, photo ${i + 1} of ${detail.images.length}`} priority={i === 0 ? 'high' : 'low'} />
         ))}
       </ScrollView>
     ) : (
