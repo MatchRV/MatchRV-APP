@@ -94,7 +94,7 @@ export default function InquiryScreen() {
     }
     setFlow({ kind: 'sent', receipt, preview });
     toast(receiptTitle(receipt));
-    if (user) {
+    if (user && receipt.statusToken && !receipt.dryRun) {
       try { await recordInquiry(unitId, preview, receipt, detail); }
       catch { setHistoryFailed(true); }
     }
@@ -112,8 +112,8 @@ export default function InquiryScreen() {
           </Text>
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
             {historyFailed ? 'Could not save to your account. Keep the inquiry ID above.'
-              : flow.receipt.status === 'failed' || flow.receipt.dryRun ? 'No delivery confirmed. Keep this ID for support.'
-              : user
+              : flow.receipt.status === 'failed' || flow.receipt.status === 'unknown' || flow.receipt.dryRun ? 'No delivery confirmed. Keep this ID for support.'
+              : user && flow.receipt.statusToken
               ? 'Track replies on the Inquiries tab.'
               : replyContact
                 ? `Replies about this RV will come to ${replyContact}. Save this Inquiry ID for your records.`

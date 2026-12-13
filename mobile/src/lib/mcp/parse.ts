@@ -443,10 +443,11 @@ export function parseInquiryReceipt(
   now: () => number = Date.now,
 ): DealerInquiryReceipt {
   const inquiryId =
-    optNullableString(structured, 'inquiry_id') ?? optNullableString(structured, 'inquiryId') ?? `inq_${now()}`;
+    optNullableString(structured, 'inquiry_id') ?? optNullableString(structured, 'inquiryId') ?? (dryRun ? `inq_${now()}` : null);
+  if (!inquiryId) throw new McpError('No receipt ID returned. Check your inquiries before retrying.');
   const statusToken =
-    optNullableString(structured, 'status_token') ?? optNullableString(structured, 'statusToken') ?? 'dry_run_token';
-  const fallback: InquiryStatus = dryRun ? 'dry_run' : 'queued_for_matchrv';
+    optNullableString(structured, 'status_token') ?? optNullableString(structured, 'statusToken') ?? (dryRun ? 'dry_run_token' : '');
+  const fallback: InquiryStatus = dryRun ? 'dry_run' : 'unknown';
   const status = normalizeInquiryStatus(optNullableString(structured, 'status') ?? fallback, fallback);
   return {
     inquiryId,
@@ -462,19 +463,22 @@ export function parseInquiryReceipt(
 }
 
 export function parseInquiryStatus(structured: JsonObject, text: string, inquiryId: string): DealerInquiryStatusResult {
+  structured = optObject(structured, 'inquiry') ?? structured;
   const replyObj = optObject(structured, 'reply') ?? optObject(structured, 'dealerReply');
   const replyText =
+    optNullableString(replyObj, 'text') ??
     optNullableString(replyObj, 'message') ??
     optNullableString(replyObj, 'body') ??
     optNullableString(structured, 'dealer_reply') ??
     optNullableString(structured, 'dealerReply');
-  const rawStatus = optNullableString(structured, 'status') ?? 'queued_for_matchrv';
-  const status: InquiryStatus = replyText ? 'replied' : normalizeInquiryStatus(rawStatus, 'queued_for_matchrv');
+  const rawStatus = optNullableString(structured, 'status') ?? 'unknown';
+  const status: InquiryStatus = replyText ? 'replied' : normalizeInquiryStatus(rawStatus, 'unknown');
   return {
     inquiryId,
     status,
     dealerReply: replyText,
     statusSummary:
+      optNullableString(structured, 'statusDetail') ??
       optNullableString(structured, 'summary') ??
       ifBlank(readableText(text, 2000), () => `Current status: ${status}`),
   };

@@ -20,6 +20,7 @@ export function receiptTitle(receipt: Pick<DealerInquiryReceipt, 'dryRun' | 'sta
   switch (receipt.status) {
     case 'failed': return 'Delivery failed';
     case 'queued_for_matchrv': return 'Queued for MatchRV to forward';
+    case 'forwarded': return 'Forwarded by MatchRV';
     case 'delivered': return 'Sent to the dealership';
     case 'replied': return 'Dealer replied';
     default: return 'Check inquiry status';

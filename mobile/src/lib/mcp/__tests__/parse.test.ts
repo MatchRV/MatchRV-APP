@@ -227,14 +227,22 @@ describe('dealer inquiry parsing (constructed payloads — never called live)', 
 
   it('normalizes receipt status and dry-run flag', () => {
     const r = parseInquiryReceipt({ inquiryId: 'inq_1', statusToken: 'st', status: 'WEIRD' }, '', false);
-    expect(r).toMatchObject({ inquiryId: 'inq_1', statusToken: 'st', status: 'queued_for_matchrv', dryRun: false });
+    expect(r).toMatchObject({ inquiryId: 'inq_1', statusToken: 'st', status: 'unknown', dryRun: false });
     const dry = parseInquiryReceipt({}, '', true, () => 42);
     expect(dry).toMatchObject({ inquiryId: 'inq_42', statusToken: 'dry_run_token', status: 'dry_run', dryRun: true });
+  });
+
+  it('reads the nested public inquiry from get_dealer_inquiry_status', () => {
+    const inquiry = { status: 'forwarded', statusDetail: 'Forwarded by ops' };
+    expect(parseInquiryStatus({ inquiry }, '', 'i')).toMatchObject({ status: 'forwarded', statusSummary: 'Forwarded by ops' });
+    expect(parseInquiryStatus({ inquiry: { ...inquiry, dealerReply: { text: 'Still available' } } }, '', 'i'))
+      .toMatchObject({ status: 'replied', dealerReply: 'Still available' });
+    expect(() => parseInquiryReceipt({}, '', false)).toThrow(/receipt ID/);
   });
 
   it('marks status as replied when a dealer reply exists', () => {
     expect(parseInquiryStatus({ status: 'delivered', reply: { body: 'Yes, still here' } }, '', 'i1')).toMatchObject({ status: 'replied', dealerReply: 'Yes, still here' });
     expect(parseInquiryStatus({ status: 'delivered' }, '', 'i1').status).toBe('delivered');
-    expect(parseInquiryStatus({ status: 'bogus' }, '', 'i1').statusSummary).toBe('Current status: queued_for_matchrv');
+    expect(parseInquiryStatus({ status: 'bogus' }, '', 'i1').statusSummary).toBe('Current status: unknown');
   });
 });
