@@ -410,6 +410,7 @@ export function parseInquiryPreview(
       'Dealership',
     dealerLocation,
     deliveryMethod:
+      optNullableString(optObject(previewObj, 'delivery'), 'explanation') ??
       optNullableString(previewObj, 'deliveryMethod') ??
       optNullableString(previewObj, 'delivery') ??
       optNullableString(structured, 'deliveryMethod') ??
@@ -452,6 +453,7 @@ export function parseInquiryReceipt(
     statusToken,
     status,
     statusMessage:
+      optNullableString(structured, 'statusDetail') ??
       optNullableString(structured, 'message') ??
       optNullableString(structured, 'summary') ??
       ifBlank(readableText(text, 2000), () => `Inquiry recorded with status: ${status}`),
