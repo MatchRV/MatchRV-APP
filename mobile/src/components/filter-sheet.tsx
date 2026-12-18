@@ -70,6 +70,14 @@ export function FilterSheet({
             ))}
           </ChipRow>
 
+          <Field label="Make (optional)" value={form.make ?? ''} onChangeText={(t) => set('make', t.slice(0, 60))} autoCapitalize="words" testID="filter_make_input" />
+          <ChipRow>
+            {['Tiffin', 'Newmar'].map((brand) => (
+              <Chip key={brand} label={brand} selected={form.make === brand}
+                onPress={() => set('make', form.make === brand ? '' : brand)} />
+            ))}
+          </ChipRow>
+
           <SectionLabel>Price Range</SectionLabel>
           <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
             <View style={{ flex: 1 }}>
