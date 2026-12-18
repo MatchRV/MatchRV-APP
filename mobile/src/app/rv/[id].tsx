@@ -9,6 +9,7 @@ import { Button, Card, ChipRow, Loading, Notice, SpecRow } from '@/components/ui
 import { errorMessage, formatLength, formatPrice, formatWeight } from '@/lib/format';
 import { useContentWidth, useIsWide, usePageWidth } from '@/lib/layout';
 import { rvTypeLabel, type RvDetail, type RvSummary } from '@/lib/models/rv';
+import { trackShop } from '@/lib/shop-entry';
 import { useDiscover } from '@/state/discover';
 import { mcp } from '@/state/services';
 import { useUserData } from '@/state/user-data';
@@ -138,7 +139,7 @@ export default function RvDetailScreen() {
         />
         <Button title="Tow-Fit Check" variant="outline" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/tow-fit/[id]', params: { id: unitId } })} />
       </View>
-      <Button title="Contact Dealer" onPress={() => router.push({ pathname: '/inquiry/[id]', params: { id: unitId } })} testID="detail-inquiry" />
+      <Button title="Check availability & price" onPress={() => router.push({ pathname: '/inquiry/[id]', params: { id: unitId } })} testID="detail-inquiry" />
 
       {detail.availabilityGuidance ? (
         <View style={{ marginTop: Spacing.lg }}>
@@ -205,8 +206,8 @@ export default function RvDetailScreen() {
       {location ? <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>{location}</Text> : null}
       {detail.lastSeenAt ? <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>Last seen on dealer site: {detail.lastSeenAt.slice(0, 10)}</Text> : null}
       <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
-        {detail.listingUrl ? <Button title="View Dealer Listing" variant="outline" compact onPress={() => Linking.openURL(detail.listingUrl!)} /> : null}
-        {detail.dealerWebsite ? <Button title="Dealer Website" variant="ghost" compact onPress={() => Linking.openURL(detail.dealerWebsite!)} /> : null}
+        {detail.listingUrl ? <Button title="View Dealer Listing" variant="outline" compact onPress={() => { trackShop('dealer_listing', unitId); void Linking.openURL(detail.listingUrl!); }} /> : null}
+        {detail.dealerWebsite ? <Button title="Dealer Website" variant="ghost" compact onPress={() => { trackShop('dealer_site', unitId); void Linking.openURL(detail.dealerWebsite!); }} /> : null}
         {detail.walkthroughUrl ? (
           <Button title={`Watch Model Walkthrough (${detail.walkthroughLabel ?? 'YouTube'})`} variant="ghost" compact onPress={() => Linking.openURL(detail.walkthroughUrl!)} />
         ) : null}

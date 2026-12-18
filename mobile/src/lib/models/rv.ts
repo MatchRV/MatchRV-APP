@@ -261,8 +261,10 @@ export interface DealerInquiryPreview {
   rawSummary: string | null;
 }
 
-export type InquiryStatus = 'delivered' | 'queued_for_matchrv' | 'failed' | 'dry_run' | 'replied';
+export type InquiryStatus = 'forwarded' | 'unknown' | 'delivered' | 'queued_for_matchrv' | 'failed' | 'dry_run' | 'replied';
 export const INQUIRY_STATUSES: readonly InquiryStatus[] = [
+  'forwarded',
+  'unknown',
   'delivered',
   'queued_for_matchrv',
   'failed',

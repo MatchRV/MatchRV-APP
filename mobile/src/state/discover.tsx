@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { AiCuratedDeckResult } from '@/lib/ai/types';
+import { entryFilter } from '@/lib/shop-entry';
 import { errorMessage } from '@/lib/format';
 import { PREFETCH_THRESHOLD, mergeFreshUnits, nextPageRequest, rememberModels } from '@/lib/logic/deck';
 import { emptyFilter, type RvDetail, type RvSearchFilter, type RvSummary } from '@/lib/models/rv';
@@ -131,7 +132,8 @@ export function DiscoverProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    void loadInitialDeck(emptyFilter());
+    const query = typeof window === 'undefined' ? '' : window.location?.search ?? '';
+    void loadInitialDeck(query ? entryFilter(query) : emptyFilter());
   }, [loadInitialDeck]);
 
   const prefetchNextBatch = useCallback(async (force = false) => {

@@ -2,11 +2,11 @@
 // confirm → send_dealer_inquiry → optional Firestore record when signed in; works for guests too.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, Field, Loading, Notice } from '@/components/ui';
 import { WidePageHeader } from '@/components/page-header';
-import { showAlert } from '@/lib/dialog';
+import { receiptTitle, trackShop } from '@/lib/shop-entry';
 import { errorMessage, formatPrice } from '@/lib/format';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail } from '@/lib/models/rv';
 import { usePageWidth } from '@/lib/layout';
@@ -14,7 +14,7 @@ import { useAuth } from '@/state/auth';
 import { mcp } from '@/state/services';
 import { useToast } from '@/state/toast';
 import { useUserData } from '@/state/user-data';
-import { Brand, Colors, Spacing, Type } from '@/theme';
+import { Colors, Spacing, Type } from '@/theme';
 
 type Flow =
   | { kind: 'idle' }
@@ -39,7 +39,9 @@ export default function InquiryScreen() {
     `Hi, I'm interested in the ${detail?.title ?? 'RV'}${detail?.stockNumber ? ` (stock #${detail.stockNumber})` : ''}. Is it still available, and what is the out-the-door price?`,
   );
   const messageEditedRef = useRef(false);
-  const [dryRun, setDryRun] = useState(false);
+  const busy = useRef(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  useEffect(() => { if (unitId) trackShop('inquiry_open', unitId); }, [unitId]);
   const [flow, setFlow] = useState<Flow>({ kind: 'idle' });
 
   useEffect(() => {
@@ -61,49 +63,57 @@ export default function InquiryScreen() {
   if (initializing) return <Loading />;
 
   const prepare = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setFlow({ kind: 'preparing' });
     try {
       const preview = await mcp.prepareDealerInquiry({ unitId, name, email, phone, message });
+      trackShop('preview_ready', unitId);
       setFlow({ kind: 'preview', preview });
     } catch (e) {
+      trackShop('preview_error', unitId);
       setFlow({ kind: 'error', message: errorMessage(e, 'Could not prepare dealer inquiry preview.') });
+    } finally {
+      busy.current = false;
     }
   };
 
   const send = async (preview: DealerInquiryPreview) => {
+    if (busy.current) return;
+    busy.current = true;
+    trackShop('confirm_click', unitId);
     setFlow({ kind: 'sending', preview });
+    let receipt: DealerInquiryReceipt;
     try {
-      const receipt = await mcp.sendDealerInquiry(preview.confirmationToken, dryRun);
-      if (user) {
-        await recordInquiry(unitId, preview, receipt, detail);
-      }
-      setFlow({ kind: 'sent', receipt, preview });
-      toast(receipt.dryRun ? 'Test inquiry validated (dry run)' : `Inquiry sent to ${preview.dealerName}`);
+      receipt = await mcp.sendDealerInquiry(preview.confirmationToken, false);
     } catch (e) {
-      setFlow({ kind: 'error', message: errorMessage(e, 'Failed to deliver dealer inquiry.') });
+      busy.current = false;
+      trackShop('send_error', unitId);
+      setFlow({ kind: 'error', message: errorMessage(e, 'Could not verify submission. Check your inquiries before retrying.') });
+      return;
     }
-  };
-
-  const confirmSend = (preview: DealerInquiryPreview) => {
-    if (dryRun) return void send(preview);
-    showAlert('Send to dealer?', `MatchRV will deliver this message to ${preview.dealerName}.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Send', onPress: () => void send(preview) },
-    ]);
+    setFlow({ kind: 'sent', receipt, preview });
+    toast(receiptTitle(receipt));
+    if (user && receipt.statusToken && !receipt.dryRun) {
+      try { await recordInquiry(unitId, preview, receipt, detail); }
+      catch { setHistoryFailed(true); }
+    }
   };
 
   if (flow.kind === 'sent') {
     const replyContact = [flow.preview.shopperEmail, flow.preview.shopperPhone].filter(Boolean).join(' or ');
     return (
       <ScrollView contentContainerStyle={[{ padding: Spacing.lg }, page]}>
-        <Notice title={flow.receipt.dryRun ? 'Test inquiry validated' : 'Inquiry sent'}>{flow.receipt.statusMessage}</Notice>
+        <Notice title={receiptTitle(flow.receipt)}>{flow.receipt.statusMessage}</Notice>
         <Card style={{ marginBottom: Spacing.lg }}>
           <Text style={[Type.titleSmall, { color: Colors.text }]}>To: {flow.preview.dealerName}</Text>
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.xs }]}>
             Inquiry ID {flow.receipt.inquiryId} · status {flow.receipt.status.replace(/_/g, ' ')}
           </Text>
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
-            {user
+            {historyFailed ? 'Could not save to your account. Keep the inquiry ID above.'
+              : flow.receipt.status === 'failed' || flow.receipt.status === 'unknown' || flow.receipt.dryRun ? 'No delivery confirmed. Keep this ID for support.'
+              : user && flow.receipt.statusToken
               ? 'Track replies on the Inquiries tab.'
               : replyContact
                 ? `Replies about this RV will come to ${replyContact}. Save this Inquiry ID for your records.`
@@ -135,7 +145,7 @@ export default function InquiryScreen() {
             <Text style={[Type.labelSmall, { color: Colors.accent }]}>Delivery: {preview.deliveryMethod}</Text>
             <Text style={[Type.titleSmall, { color: Colors.text, marginTop: Spacing.sm }]}>RV: {preview.rvTitle}</Text>
             <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>
-              {[preview.stockNumber ? `Stock #${preview.stockNumber}` : null, preview.vin ? `VIN ${preview.vin}` : null, preview.priceUsd ? formatPrice(preview.priceUsd) : null]
+              {[preview.stockNumber ? `Stock #${preview.stockNumber}` : null, preview.vin ? `VIN ${preview.vin}` : null, preview.priceUsd ? `Last listed at ${formatPrice(preview.priceUsd)}` : 'Price on request']
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
@@ -145,20 +155,16 @@ export default function InquiryScreen() {
             </Text>
             <Text style={[Type.bodyMedium, { color: Colors.text, marginTop: Spacing.sm }]}>“{preview.message}”</Text>
             {preview.expiresAt ? <Text style={[Type.labelSmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>Preview expires {preview.expiresAt}</Text> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Spacing.md }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[Type.titleSmall, { color: Colors.text }]}>Test Mode (Dry Run)</Text>
-                <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>Validate and record without delivering to the dealer.</Text>
-              </View>
-              <Switch value={dryRun} onValueChange={setDryRun} trackColor={{ true: Brand.aquaDeep, false: Colors.divider }} thumbColor={dryRun ? Colors.accent : Colors.textMuted} />
-            </View>
+            <Text style={[Type.bodySmall, { color: Colors.text, marginTop: Spacing.md }]}>
+              By confirming, you authorize MatchRV to share this message and your contact details with {preview.dealerName} about this RV.
+            </Text>
             <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md }}>
               <Button title="Edit" variant="outline" style={{ flex: 1 }} onPress={() => setFlow({ kind: 'idle' })} disabled={flow.kind === 'sending'} />
               <Button
-                title={dryRun ? 'Run Test Inquiry' : 'Confirm & Send'}
+                title="Confirm & Send"
                 style={{ flex: 1 }}
                 loading={flow.kind === 'sending'}
-                onPress={() => confirmSend(preview)}
+                onPress={() => void send(preview)}
                 testID="inquiry-confirm"
               />
             </View>
@@ -178,7 +184,7 @@ export default function InquiryScreen() {
               multiline
             />
             <Button
-              title={flow.kind === 'preparing' ? 'Preparing verified preview…' : 'Preview Inquiry (Sends Nothing)'}
+              title={flow.kind === 'preparing' ? 'Preparing verified preview…' : 'Review message'}
               loading={flow.kind === 'preparing'}
               disabled={!name.trim() || (!email.trim() && !phone.trim()) || !message.trim()}
               onPress={prepare}
