@@ -125,7 +125,7 @@ export default function RvDetailScreen() {
       <View style={{ flexDirection: 'row', gap: Spacing.sm, marginVertical: Spacing.lg }}>
         <Button
           title={saved ? '♥ Saved' : '♡ Save'}
-          variant={saved ? 'outline' : 'primary'}
+          variant="outline"
           loading={saving}
           disabled={saved}
           style={{ flex: 1 }}
@@ -140,11 +140,12 @@ export default function RvDetailScreen() {
       </View>
       <Button title="Contact Dealer" onPress={() => router.push({ pathname: '/inquiry/[id]', params: { id: unitId } })} testID="detail-inquiry" />
 
-      {detail.availabilityGuidance ? (
-        <View style={{ marginTop: Spacing.lg }}>
-          <Notice title="Availability">{detail.availabilityGuidance}</Notice>
-        </View>
-      ) : null}
+      <View style={{ marginTop: Spacing.lg }}>
+        <Notice title="Confirm availability">
+          {detail.lastSeenAt ? `Last seen on the dealer site on ${detail.lastSeenAt.slice(0, 10)}. ` : ''}
+          Stock and pricing can change. Ask for an itemized out-the-door quote. You can preview your inquiry before sending it.
+        </Notice>
+      </View>
     </>
   );
   const specsBlock = (
@@ -152,7 +153,7 @@ export default function RvDetailScreen() {
       <UnitMarketIntel detail={detail} />
 
       <Card style={{ marginTop: Spacing.lg }}>
-        <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>Verified Specifications</Text>
+        <Text style={[Type.titleMedium, { color: Colors.text, marginBottom: Spacing.sm }]}>Listed specifications</Text>
         <SpecRow label="Year / Make / Model" value={[detail.year, detail.make, detail.model, detail.trim].filter(Boolean).join(' ')} />
         <SpecRow label="Floorplan" value={detail.floorplanCode} />
         <SpecRow label="Length" value={formatLength(detail.lengthFt)} />
