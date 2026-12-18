@@ -20,6 +20,19 @@ const openRv = (rv: Pick<RvSummary, 'unitId'>) => openRvRoute(rv.unitId);
 
 export default function DiscoverScreen() {
   const d = useDiscover();
+  // On the web use the same screened snapshot total as the gateway.
+  const [webCount, setWebCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const controller = new AbortController();
+    fetch('/inventory-summary.json', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(summary => {
+        if (Number.isSafeInteger(summary?.count) && summary.count > 0) setWebCount(summary.count);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const inventoryCount = Platform.OS === 'web' ? webCount : d.eligibleInventoryCount;
   const { user } = useAuth();
   const { saveRv, saveAlert, track } = useUserData();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -75,7 +88,7 @@ export default function DiscoverScreen() {
         <View style={styles.subHeader}>
           <View style={{ flex: 1 }}>
             <Text style={[Type.labelMedium, { color: Colors.accent }]} testID="live-count">
-              {d.eligibleInventoryCount != null ? `${formatCount(d.eligibleInventoryCount)} live dealer RVs` : 'Live dealer inventory'}
+              {inventoryCount != null ? `${formatCount(inventoryCount)} live dealer RVs` : 'Live dealer inventory'}
             </Text>
             <Text style={[Type.bodySmall, { color: Colors.textMuted }]} numberOfLines={1}>
               {filterSummaryLabel(d.filter)}

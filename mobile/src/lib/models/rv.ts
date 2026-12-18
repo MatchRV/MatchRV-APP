@@ -149,8 +149,8 @@ function formatCompactCurrency(amount: number): string {
 export function filterSummaryLabel(f: RvSearchFilter): string {
   const parts: string[] = [];
   if (f.rvTypes.length > 0) parts.push(f.rvTypes.map(rvTypeLabel).join('/'));
-  else if (!isBlank(f.make)) parts.push(f.make.trim());
-  else parts.push('All RVs');
+  if (!isBlank(f.make)) parts.push(f.make.trim());
+  if (!parts.length) parts.push('All RVs');
   if (f.priceMaxUsd != null) parts.push(`under $${formatCompactCurrency(f.priceMaxUsd)}`);
   else if (f.priceMinUsd != null) parts.push(`from $${formatCompactCurrency(f.priceMinUsd)}`);
   if (!isBlank(f.location)) {

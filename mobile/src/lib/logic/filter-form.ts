@@ -8,6 +8,7 @@ export function buildFilterFromForm(base: RvSearchFilter, form: FilterForm): RvS
   const rating = Number(form.towRating);
   return {
     ...base,
+    make: (form.make ?? base.make).trim().slice(0, 60),
     rvTypes: form.rvTypes,
     priceMinUsd: form.priceMin && min > 0 ? min : null,
     priceMaxUsd: form.priceMax && max > 0 ? max : null,
@@ -24,6 +25,7 @@ export function buildFilterFromForm(base: RvSearchFilter, form: FilterForm): RvS
 }
 
 export interface FilterForm {
+  make?: string;
   rvTypes: RvType[];
   priceMin: string;
   priceMax: string;
@@ -40,6 +42,7 @@ export interface FilterForm {
 
 export function formFromFilter(f: RvSearchFilter): FilterForm {
   return {
+    make: f.make,
     rvTypes: f.rvTypes,
     priceMin: f.priceMinUsd != null ? String(Math.trunc(f.priceMinUsd)) : '',
     priceMax: f.priceMaxUsd != null ? String(Math.trunc(f.priceMaxUsd)) : '',
@@ -56,7 +59,7 @@ export function formFromFilter(f: RvSearchFilter): FilterForm {
 }
 
 export const EMPTY_FORM: FilterForm = {
-  rvTypes: [], priceMin: '', priceMax: '', location: '', radiusMiles: 200, condition: 'any', sleepsMin: 0,
+  make: '', rvTypes: [], priceMin: '', priceMax: '', location: '', radiusMiles: 200, condition: 'any', sleepsMin: 0,
   lengthMaxFt: null, towVehicle: '', towRating: '', features: [], sort: 'best_match',
 };
 
