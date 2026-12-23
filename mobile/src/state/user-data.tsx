@@ -132,6 +132,10 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
 
   const saveAlert = useCallback(
     async (filter: RvSearchFilter, currentUnitIds: string[]) => {
+      if (filter.make.trim()) {
+        toast('Saved alerts do not yet support manufacturer filters. Apply filters to browse this make.');
+        return;
+      }
       const signedIn = requireSignIn('Saving search alerts');
       if (!signedIn || !repo) return;
       try {

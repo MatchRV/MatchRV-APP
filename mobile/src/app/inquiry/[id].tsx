@@ -6,7 +6,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 
 import { Button, Card, Field, Loading, Notice } from '@/components/ui';
 import { WidePageHeader } from '@/components/page-header';
-import { receiptTitle, trackShop } from '@/lib/shop-entry';
+import { receiptTitle } from '@/lib/shop-entry';
+import { showAlert } from '@/lib/dialog';
+import { trackWeb } from '@/lib/web-analytics';
 import { errorMessage, formatPrice } from '@/lib/format';
 import type { DealerInquiryPreview, DealerInquiryReceipt, RvDetail } from '@/lib/models/rv';
 import { usePageWidth } from '@/lib/layout';
@@ -40,8 +42,8 @@ export default function InquiryScreen() {
   );
   const messageEditedRef = useRef(false);
   const busy = useRef(false);
+  const confirming = useRef(false);
   const [historyFailed, setHistoryFailed] = useState(false);
-  useEffect(() => { if (unitId) trackShop('inquiry_open', unitId); }, [unitId]);
   const [flow, setFlow] = useState<Flow>({ kind: 'idle' });
 
   useEffect(() => {
@@ -68,10 +70,8 @@ export default function InquiryScreen() {
     setFlow({ kind: 'preparing' });
     try {
       const preview = await mcp.prepareDealerInquiry({ unitId, name, email, phone, message });
-      trackShop('preview_ready', unitId);
       setFlow({ kind: 'preview', preview });
     } catch (e) {
-      trackShop('preview_error', unitId);
       setFlow({ kind: 'error', message: errorMessage(e, 'Could not prepare dealer inquiry preview.') });
     } finally {
       busy.current = false;
@@ -81,22 +81,35 @@ export default function InquiryScreen() {
   const send = async (preview: DealerInquiryPreview) => {
     if (busy.current) return;
     busy.current = true;
-    trackShop('confirm_click', unitId);
+    trackWeb({ event: 'website_cta_click', cta: 'contact_dealer_send', listingId: unitId });
     setFlow({ kind: 'sending', preview });
     let receipt: DealerInquiryReceipt;
     try {
       receipt = await mcp.sendDealerInquiry(preview.confirmationToken, false);
     } catch (e) {
       busy.current = false;
-      trackShop('send_error', unitId);
       setFlow({ kind: 'error', message: errorMessage(e, 'Could not verify submission. Check your inquiries before retrying.') });
       return;
     }
     setFlow({ kind: 'sent', receipt, preview });
     toast(receiptTitle(receipt));
-    if (user && receipt.statusToken && !receipt.dryRun) {
+    if (user && receipt.statusToken && !receipt.dryRun && receipt.status !== 'dry_run') {
       try { await recordInquiry(unitId, preview, receipt, detail); }
       catch { setHistoryFailed(true); }
+    }
+  };
+
+  const confirmSend = (preview: DealerInquiryPreview) => {
+    if (busy.current || confirming.current) return;
+    confirming.current = true;
+    try {
+      showAlert('Send to dealer?', `Authorize MatchRV to share your reviewed message and contact information with ${preview.dealerName}.`, [
+        { text: 'Cancel', style: 'cancel', onPress: () => { confirming.current = false; } },
+        { text: 'Send', onPress: () => { confirming.current = false; void send(preview); } },
+      ]);
+    } catch {
+      confirming.current = false;
+      // Fail closed: if the confirmation cannot be shown, nothing is sent.
     }
   };
 
@@ -112,7 +125,7 @@ export default function InquiryScreen() {
           </Text>
           <Text style={[Type.bodySmall, { color: Colors.textMuted, marginTop: Spacing.sm }]}>
             {historyFailed ? 'Could not save to your account. Keep the inquiry ID above.'
-              : flow.receipt.status === 'failed' || flow.receipt.status === 'unknown' || flow.receipt.dryRun ? 'No delivery confirmed. Keep this ID for support.'
+              : flow.receipt.status === 'failed' || flow.receipt.status === 'unknown' || flow.receipt.status === 'dry_run' || flow.receipt.dryRun ? 'No delivery confirmed. Keep this ID for support.'
               : user && flow.receipt.statusToken
               ? 'Track replies on the Inquiries tab.'
               : replyContact
@@ -164,7 +177,7 @@ export default function InquiryScreen() {
                 title="Confirm & Send"
                 style={{ flex: 1 }}
                 loading={flow.kind === 'sending'}
-                onPress={() => void send(preview)}
+                onPress={() => confirmSend(preview)}
                 testID="inquiry-confirm"
               />
             </View>
