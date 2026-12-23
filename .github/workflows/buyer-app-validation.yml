@@ -1,0 +1,49 @@
+name: Buyer app validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [codex/luxury-app-reconcile-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_OFFLINE: "1"
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --runInBand
+      - name: Export a credential-free preview (not a deployable app)
+        run: EXPO_WEB_BASE_URL=/app npm run export:web -- --output-dir dist-web
+      - name: Check export
+        run: |
+          test -s dist-web/index.html
+          grep -q '/app/_expo/' dist-web/index.html
+          printf '%s\n' "$GITHUB_SHA" > dist-web/SOURCE_COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buyer-app-credential-free-preview
+          path: mobile/dist-web
+          retention-days: 7
+          if-no-files-found: error
