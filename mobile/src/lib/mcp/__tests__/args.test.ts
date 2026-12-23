@@ -112,10 +112,26 @@ describe('other tool argument shapes', () => {
 });
 
 describe('filter sheet form mapping', () => {
+  it('composes Tiffin or Newmar with type, price, condition and location; Reset clears make', () => {
+    const base = emptyFilter({ make: 'Tiffin' });
+    for (const make of ['Tiffin', 'Newmar']) {
+      const f = buildFilterFromForm(base, {
+        ...EMPTY_FORM, make, rvTypes: ['class_a'], priceMax: '300000',
+        condition: 'used', location: '02108', radiusMiles: 250,
+      });
+      expect(buildSearchArgs(f)).toMatchObject({
+        make, rv_types: ['class_a'], price_max_usd: 300000, condition: 'used',
+        location: '02108', radius_miles: 250,
+      });
+      expect(formFromFilter(f).make).toBe(make);
+      expect(buildSearchArgs(buildFilterFromForm(f, EMPTY_FORM))).not.toHaveProperty('make');
+    }
+  });
+
   it('round-trips and applies FilterBottomSheet rules', () => {
     const base = emptyFilter({ make: 'Jayco' });
     const f = buildFilterFromForm(base, {
-      ...EMPTY_FORM,
+      ...formFromFilter(base),
       rvTypes: ['fifth_wheel'],
       priceMax: '60000',
       priceMin: '0',

@@ -1,7 +1,7 @@
 // Filter sheet — same fields as FilterBottomSheet.kt. Sliders (radius, max length) are rendered as
 // stepped chip rows because React Native core has no slider component.
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -25,6 +25,15 @@ const PRICE_PRESETS: [number, string][] = [[30000, 'Under $30k'], [60000, 'Under
 
 const digits = (s: string, max: number) => s.replace(/\D/g, '').slice(0, max);
 const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+
+function buildRequestZipMailto(location: string): string {
+  const loc = location.trim();
+  const subject = loc ? `Please add more RVs near ${loc}` : 'Please add more RVs near my ZIP code';
+  const body = loc
+    ? `Hi Jonathan,\n\nPlease add more RVs near ${loc}.\n`
+    : 'Hi Jonathan,\n\nPlease add more RVs near my ZIP code: \n';
+  return `mailto:jonathan@matchrv.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 export function FilterSheet({
   visible,
@@ -51,6 +60,7 @@ export function FilterSheet({
   }
   const set = <K extends keyof FilterForm>(k: K, v: FilterForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const built = () => buildFilterFromForm(filter, form);
+  const makeSelected = Boolean((form.make ?? filter.make).trim());
 
   return (
     <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} transparent onRequestClose={onDismiss}>
@@ -95,6 +105,16 @@ export function FilterSheet({
 
           <SectionLabel>Location</SectionLabel>
           <Field label="City, State, or ZIP (e.g. Austin, TX)" value={form.location} onChangeText={(t) => set('location', t.slice(0, 80))} autoCapitalize="words" />
+          <View style={styles.zipRequestRow}>
+            <Pressable
+              onPress={() => void Linking.openURL(buildRequestZipMailto(form.location))}
+              accessibilityRole="link"
+              accessibilityLabel="Please add more RVs near my ZIP code"
+              testID="filter_request_zip_link"
+            >
+              <Text style={styles.zipRequestLink}>Please add more RVs near my ZIP code</Text>
+            </Pressable>
+          </View>
           {form.location.trim() ? (
             <>
               <Text style={[Type.labelMedium, { color: Colors.textMuted }]}>Search radius: {form.radiusMiles} miles</Text>
@@ -145,8 +165,13 @@ export function FilterSheet({
             ))}
           </ChipRow>
         </ScrollView>
+        {makeSelected ? (
+          <Text style={[Type.bodySmall, { color: Colors.textMuted }]}>
+            Saved alerts do not yet support manufacturer filters. Clear the make to save an alert, or apply filters to browse this make.
+          </Text>
+        ) : null}
         <View style={styles.footer}>
-          <Button title="Save Alert" variant="outline" style={{ flex: 1 }} onPress={() => onSaveAlert(built())} testID="filter_save_alert_button" />
+          <Button title="Save Alert" variant="outline" style={{ flex: 1 }} disabled={makeSelected} onPress={() => onSaveAlert(built())} testID="filter_save_alert_button" />
           <Button
             title="Apply Filters"
             style={{ flex: 1 }}
@@ -186,4 +211,6 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   footer: { flexDirection: 'row', gap: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.divider },
+  zipRequestRow: { alignItems: 'flex-end', marginTop: -Spacing.xs, marginBottom: Spacing.sm },
+  zipRequestLink: { ...Type.labelSmall, color: Colors.accent, textDecorationLine: 'underline' },
 });

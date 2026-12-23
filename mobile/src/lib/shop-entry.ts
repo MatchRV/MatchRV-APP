@@ -26,26 +26,3 @@ export function receiptTitle(receipt: Pick<DealerInquiryReceipt, 'dryRun' | 'sta
     default: return 'Check inquiry status';
   }
 }
-
-type EventName = 'inquiry_open' | 'preview_ready' | 'preview_error' | 'confirm_click' | 'send_error' | 'dealer_listing' | 'dealer_site';
-
-// Web only. Never send contact fields, raw destinations, ZIPs, messages or tokens.
-// Submission and delivery counts come exclusively from the server.
-export function trackShop(action: EventName, unitId: string) {
-  try {
-    if (typeof window === 'undefined' || window.location?.hostname !== 'matchrv.com') return;
-    const key = 'matchrv.shop.session';
-    let session = window.sessionStorage.getItem(key);
-    if (!session) {
-      session = window.crypto.randomUUID();
-      window.sessionStorage.setItem(key, session);
-    }
-    const outbound = action === 'dealer_listing' || action === 'dealer_site';
-    const event = outbound ? 'website_dealer_click' : 'website_inquiry_step';
-    const body = { event, surface: 'listing_detail', action, listing_id: unitId, session_id: session };
-    void fetch('/api/analytics/product', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), keepalive: true, referrerPolicy: 'no-referrer',
-    }).catch(() => {});
-  } catch { /* Tracking must never block shopping. */ }
-}
